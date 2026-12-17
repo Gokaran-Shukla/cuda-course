@@ -781,8 +781,8 @@ def build() -> None:
 <section class="hero">
   <h1>CUDA Mastery</h1>
   <p class="lede">{SITE_TAGLINE}. {len(modules)} modules, {total_quiz} quizzes, {n_ex} auto-graded exercises,
-  {total_mem} step-by-step memory diagrams, and an ambitious project with a line-by-line solution after every module.
-  Compile every example with nvcc and run it on a real NVIDIA GPU, right in your browser.</p>
+  interactive widgets, and an ambitious project with a line-by-line solution after every module.
+  Compile the examples with nvcc and run them on a real NVIDIA GPU, right in your browser.</p>
   <div class="hero-cta">
     <a class="btn big" id="continue-btn" href="modules/{modules[0]['id']}.html">Start the course →</a>
     <a class="btn ghost big" href="playground.html">Open the playground</a>
