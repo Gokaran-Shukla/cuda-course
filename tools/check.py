@@ -35,7 +35,9 @@ def nvcc(src: str, link: bool = True) -> dict:
     with tempfile.TemporaryDirectory() as d:
         c = Path(d) / "main.cu"
         c.write_text(src)
-        cmd = NVCC + [str(c), "-o", str(Path(d) / "main")]
+        m = re.search(r"^\s*//\s*nvcc-flags:\s*(.+)$", src, re.M)
+        extra = [f for f in (m.group(1).split() if m else []) if f in ("-rdc=true", "-lcudadevrt", "-lcusparse", "-lcusolver", "-lcublasLt", "--use_fast_math")]
+        cmd = NVCC + extra + [str(c), "-o", str(Path(d) / "main")]
         cp = subprocess.run(cmd, capture_output=True, text=True, cwd=d)
         err = cp.stderr.replace(str(c), "main.cu")
         return {"ok": cp.returncode == 0, "err": err, "warn": bool(re.search(r"warning", err, re.I))}
