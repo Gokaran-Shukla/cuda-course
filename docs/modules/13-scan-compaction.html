@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix Sum (Scan) and Stream Compaction · CUDA Mastery</title>
+<meta name="description" content="An interactive C programming course from beginner to systems level, with tutorials, diagrams and step-by-step memory visualizations, single- and multiple-answer quizzes and an auto-graded exercise for every concept, and an ambitious project after every module, all with line-by-line solutions. Readers compile and run C in the browser. Similar to an online textbook or tutorial site.">
+<meta name="description" content="Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
+<script>try{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css?v=4e8b063bab">
+<link rel="stylesheet" href="../assets/pygments.css?v=4e8b063bab">
+
+</head>
+<body data-page="module" data-root="../">
+<div class="progress-bar" id="readbar"></div>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" aria-label="Open navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">CU</span> <span>CUDA Mastery</span></a>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search the course…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <nav class="top-links">
+    <a href="../playground.html">Playground</a>
+    <a href="../arena.html">Practice Arena</a>
+    <a href="../progress.html">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class=""><a href="../modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li><li class=""><a href="../modules/02-threads-blocks-grids.html" data-mod="02-threads-blocks-grids"><span class="mnum">2</span><span class="mtitle">Threads, Blocks and Grids in 1-D, 2-D and 3-D</span><span class="mprog" data-mod="02-threads-blocks-grids"></span></a></li><li class=""><a href="../modules/03-memory-and-data-movement.html" data-mod="03-memory-and-data-movement"><span class="mnum">3</span><span class="mtitle">Memory Management and Data Movement</span><span class="mprog" data-mod="03-memory-and-data-movement"></span></a></li><li class=""><a href="../modules/04-errors-debugging-testing.html" data-mod="04-errors-debugging-testing"><span class="mnum">4</span><span class="mtitle">Error Handling, Debugging and Testing</span><span class="mprog" data-mod="04-errors-debugging-testing"></span></a></li><li class=""><a href="../modules/05-cpp-for-cuda.html" data-mod="05-cpp-for-cuda"><span class="mnum">5</span><span class="mtitle">Modern C++ for CUDA</span><span class="mprog" data-mod="05-cpp-for-cuda"></span></a></li><li class="side-part">Part II · The GPU Execution and Memory Model ★</li><li class=""><a href="../modules/06-gpu-architecture.html" data-mod="06-gpu-architecture"><span class="mnum">6</span><span class="mtitle">GPU Architecture: SMs, Warps, Divergence and Occupancy</span><span class="mprog" data-mod="06-gpu-architecture"></span></a></li><li class=""><a href="../modules/07-global-memory-coalescing.html" data-mod="07-global-memory-coalescing"><span class="mnum">7</span><span class="mtitle">Global Memory and Coalescing</span><span class="mprog" data-mod="07-global-memory-coalescing"></span></a></li><li class=""><a href="../modules/08-shared-memory-tiling.html" data-mod="08-shared-memory-tiling"><span class="mnum">8</span><span class="mtitle">Shared Memory, Tiling and Bank Conflicts</span><span class="mprog" data-mod="08-shared-memory-tiling"></span></a></li><li class=""><a href="../modules/09-synchronisation-atomics.html" data-mod="09-synchronisation-atomics"><span class="mnum">9</span><span class="mtitle">Synchronisation, Atomics and the Memory Model</span><span class="mprog" data-mod="09-synchronisation-atomics"></span></a></li><li class=""><a href="../modules/10-registers-constant-local.html" data-mod="10-registers-constant-local"><span class="mnum">10</span><span class="mtitle">Registers, Constant Memory, Local Memory and Spills</span><span class="mprog" data-mod="10-registers-constant-local"></span></a></li><li class=""><a href="../modules/11-warp-level-cooperative-groups.html" data-mod="11-warp-level-cooperative-groups"><span class="mnum">11</span><span class="mtitle">Warp-Level Programming and Cooperative Groups</span><span class="mprog" data-mod="11-warp-level-cooperative-groups"></span></a></li><li class="side-part">Part III · Parallel Algorithms and Patterns ★</li><li class=""><a href="../modules/12-reduction.html" data-mod="12-reduction"><span class="mnum">12</span><span class="mtitle">Parallel Reduction: From Naive to Near Peak</span><span class="mprog" data-mod="12-reduction"></span></a></li><li class="active"><a href="../modules/13-scan-compaction.html" data-mod="13-scan-compaction"><span class="mnum">13</span><span class="mtitle">Prefix Sum (Scan) and Stream Compaction</span><span class="mprog" data-mod="13-scan-compaction"></span></a></li></ol><div class="side-foot"><a href="../index.html#plan">Study plan</a> · <a href="../cheatsheet.html">Cheat sheet</a></div></aside>
+  <main class="content" id="main">
+<article class="module" data-module="13-scan-compaction">
+  <div class="module-hero">
+    <div class="kicker">Module 13 <span class="pill focus">★★★ Core</span><span class="pill">⏱ 14 h</span><span class="pill">10 quizzes</span><span class="pill">4 exercises</span><span class="pill">0 memory diagrams</span></div>
+    <h1>Prefix Sum (Scan) and Stream Compaction</h1>
+    <p class="lede">The scan, the most versatile parallel primitive. Inclusive and exclusive scans and why they turn sequential-looking problems into parallel ones; the Hillis–Steele and Blelloch algorithms, their work and span, and their shared-memory implementations; warp-shuffle scans; scanning arrays of any size with the three-phase scan-then-propagate method, and the idea behind single-pass decoupled look-back; stream compaction, partition and the radix-sort split, all built on scan; segmented scan; and CUB&#x27;s DeviceScan and DeviceSelect. Project: a complete least-significant-bit radix sort of a million keys built from your own scans, verified against std::sort.</p>
+    <div class="mod-score" data-mod="13-scan-compaction"></div>
+  </div>
+  <details class="toc" open><summary>In this module</summary><ol><li><a href="#13-1-definitions-and-uses">13.1 Definitions and uses</a></li><li><a href="#13-2-parallel-scan-algorithms">13.2 Parallel scan algorithms</a></li><li><a href="#13-3-scanning-large-arrays">13.3 Scanning large arrays</a></li><li><a href="#13-4-compaction-partition-and-split">13.4 Compaction, partition and split</a></li><li><a href="#13-5-libraries">13.5 Libraries</a></li><li><a href="#module-project-radix-sort-from-scratch">Module project: radix sort from scratch</a></li></ol></details>
+  <p>A <strong>prefix sum</strong> or <strong>scan</strong> turns an array into the running totals of its elements. It looks inherently sequential, since each output depends on all the previous ones, yet it parallelises beautifully. More importantly, an enormous number of problems reduce to it: compacting arrays, allocating output space when each thread produces a variable number of results, sorting, building sparse matrices, solving recurrences, lexical analysis. Guy Blelloch called scan "the parallel equivalent of a for loop". After reduction, it's the second primitive every GPU programmer must master.</p>
+<h2 id="13-1-definitions-and-uses"><a class="anchor" href="#13-1-definitions-and-uses">#</a>13.1 Definitions and uses</h2>
+<p>For an array x and an associative operator ⊕ with identity e:</p>
+<ul>
+<li><strong>Inclusive scan</strong>: <code>yᵢ = x₀ ⊕ x₁ ⊕ … ⊕ xᵢ</code></li>
+<li><strong>Exclusive scan</strong>: <code>yᵢ = x₀ ⊕ … ⊕ xᵢ₋₁</code>, with <code>y₀ = e</code>. The exclusive scan of a set of counts is the list of <strong>starting offsets</strong>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>x</th>
+<th>3</th>
+<th>1</th>
+<th>7</th>
+<th>0</th>
+<th>4</th>
+<th>1</th>
+<th>6</th>
+<th>3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>inclusive</td>
+<td>3</td>
+<td>4</td>
+<td>11</td>
+<td>11</td>
+<td>15</td>
+<td>16</td>
+<td>22</td>
+<td>25</td>
+</tr>
+<tr>
+<td>exclusive</td>
+<td>0</td>
+<td>3</td>
+<td>4</td>
+<td>11</td>
+<td>11</td>
+<td>15</td>
+<td>16</td>
+<td>22</td>
+</tr>
+</tbody>
+</table>
+<p>That last row is the key to its usefulness. If thread i needs to write <code>xᵢ</code> outputs into one shared array, the exclusive scan tells it exactly where to start, with no atomics and no conflicts, and the output order is deterministic. Examples:</p>
+<ul>
+<li><strong>Stream compaction</strong>: flags (1 = keep) → exclusive scan → each kept element's output index.</li>
+<li><strong>Radix sort</strong>: for each digit value, how many smaller keys come before.</li>
+<li><strong>Sparse matrix construction</strong>: row lengths → row pointers (CSR format, Module 17).</li>
+<li><strong>Variable-length output</strong>: each thread finds k triangles, intersections or tokens.</li>
+<li><strong>Recurrences</strong>: <code>y[i] = a[i]·y[i−1] + b[i]</code> is a scan with a matrix operator.</li>
+</ul>
+<div class="quiz" data-qid="13-scan-compaction-q1" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>What is the exclusive scan (sum) of [2, 0, 5, 1]?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q1"><span class="opt-text">[2, 2, 7, 8]</span></label><label class="opt" data-correct="1"><input type="radio" name="13-scan-compaction-q1"><span class="opt-text">[0, 2, 2, 7]</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q1"><span class="opt-text">[0, 2, 7, 8]</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q1"><span class="opt-text">[2, 0, 5, 1]</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Each output is the sum of the elements strictly before it.</p></div></div>
+<div class="quiz" data-qid="13-scan-compaction-q2" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which problems are naturally solved with an exclusive scan?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q2"><span class="opt-text">Computing where each thread should write a variable number of outputs</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q2"><span class="opt-text">Building CSR row pointers from row lengths</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q2"><span class="opt-text">Stable stream compaction</span></label><label class="opt" data-correct="0"><input type="checkbox" name="13-scan-compaction-q2"><span class="opt-text">Finding the maximum of an array</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>A maximum is a reduction; scan computes all the prefixes, not just the total.</p></div></div>
+<h2 id="13-2-parallel-scan-algorithms"><a class="anchor" href="#13-2-parallel-scan-algorithms">#</a>13.2 Parallel scan algorithms</h2>
+<p><strong>Hillis–Steele</strong> (1986): at step d = 1, 2, 4, …, every element adds the element d positions to its left. After log₂ n steps each element holds its inclusive prefix. Span log₂ n, but <strong>work n·log₂ n</strong>, much more than the sequential n − 1. Fine within a warp (it's what the shuffle scan of §11.2 does), wasteful for large arrays.</p>
+<p><strong>Blelloch</strong> (1990): work-efficient, in two sweeps over a balanced tree:</p>
+<ol>
+<li><strong>Up-sweep</strong> (reduce): build partial sums in place, like a reduction tree; the last element ends up holding the total.</li>
+<li>Set the last element to the identity (0).</li>
+<li><strong>Down-sweep</strong>: walk back down the tree; at each node, pass the node's value to the left child and (left child + node value) to the right child.</li>
+</ol>
+<p>The result is the <strong>exclusive</strong> scan, with 2(n − 1) additions and 2·log₂ n steps.</p>
+<div class="code runnable" data-lang="cuda" data-mode=""><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="c1">// Blelloch exclusive scan of 2 * blockDim.x elements in shared memory (one block)</span>
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">blelloch</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="p">[];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">t</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="n">t</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">          </span><span class="c1">// up-sweep</span>
+</span><span class="ln"><span class="w">        </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tid</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">ai</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">bi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="n">t</span><span class="p">[</span><span class="n">bi</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">ai</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">offset</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">                    </span><span class="c1">// clear the root</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">               </span><span class="c1">// down-sweep</span>
+</span><span class="ln"><span class="w">        </span><span class="n">offset</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tid</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">ai</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">bi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">ai</span><span class="p">];</span>
+</span><span class="ln"><span class="w">            </span><span class="n">t</span><span class="p">[</span><span class="n">ai</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">bi</span><span class="p">];</span>
+</span><span class="ln"><span class="w">            </span><span class="n">t</span><span class="p">[</span><span class="n">bi</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">left</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">h</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">h</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="n">blelloch</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d "</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">in</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+// Blelloch exclusive scan of 2 * blockDim.x elements in shared memory (one block)
+__global__ void blelloch(const int *in, int *out, int n) {
+    extern __shared__ int t[];
+    int tid = threadIdx.x;
+    t[2 * tid] = in[2 * tid];
+    t[2 * tid + 1] = in[2 * tid + 1];
+    int offset = 1;
+    for (int d = n / 2; d &gt; 0; d /= 2) {          // up-sweep
+        __syncthreads();
+        if (tid &lt; d) {
+            int ai = offset * (2 * tid + 1) - 1, bi = offset * (2 * tid + 2) - 1;
+            t[bi] += t[ai];
+        }
+        offset *= 2;
+    }
+    if (tid == 0) t[n - 1] = 0;                    // clear the root
+    for (int d = 1; d &lt; n; d *= 2) {               // down-sweep
+        offset /= 2;
+        __syncthreads();
+        if (tid &lt; d) {
+            int ai = offset * (2 * tid + 1) - 1, bi = offset * (2 * tid + 2) - 1;
+            int left = t[ai];
+            t[ai] = t[bi];
+            t[bi] += left;
+        }
+    }
+    __syncthreads();
+    out[2 * tid] = t[2 * tid];
+    out[2 * tid + 1] = t[2 * tid + 1];
+}
+
+int main() {
+    const int n = 8;
+    int h[n] = {3, 1, 7, 0, 4, 1, 6, 3}, *in, *out;
+    cudaMallocManaged(&amp;in, n * sizeof(int));
+    cudaMallocManaged(&amp;out, n * sizeof(int));
+    for (int i = 0; i &lt; n; i++) in[i] = h[i];
+    blelloch&lt;&lt;&lt;1, n / 2, n * sizeof(int)&gt;&gt;&gt;(in, out, n);
+    cudaDeviceSynchronize();
+    for (int i = 0; i &lt; n; i++) printf(&quot;%d &quot;, out[i]);
+    printf(&quot;\n&quot;);
+    cudaFree(in); cudaFree(out);
+}</textarea></div>
+<p>In practice, the fastest block scans combine levels just like reductions: each thread scans a few elements sequentially in registers, warps scan with shuffles, a single warp scans the warp totals, and every element adds its warp's offset.</p>
+<div class="quiz" data-qid="13-scan-compaction-q3" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>What is the total work (number of additions) of a Hillis–Steele scan of n elements?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q3"><span class="opt-text">n − 1</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q3"><span class="opt-text">2(n − 1)</span></label><label class="opt" data-correct="1"><input type="radio" name="13-scan-compaction-q3"><span class="opt-text">About n·log₂ n</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q3"><span class="opt-text">log₂ n</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Every element participates at every one of the log₂ n steps.</p></div></div>
+<div class="quiz" data-qid="13-scan-compaction-q4" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about the Blelloch scan are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q4"><span class="opt-text">It is work-efficient: O(n) additions</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q4"><span class="opt-text">Its up-sweep is a reduction tree</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q4"><span class="opt-text">It produces an exclusive scan</span></label><label class="opt" data-correct="0"><input type="checkbox" name="13-scan-compaction-q4"><span class="opt-text">It needs only one barrier</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>It needs a barrier at every level of both sweeps.</p></div></div>
+<div class="exercise" data-eid="13-scan-compaction-ex1"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">A two-level block scan</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>__device__ int block_inclusive_scan(int v, int *warp_totals)</code> for a block of up to 1024 threads (a multiple of 32), using <code>warp_totals</code> as 32 ints of shared memory. Each warp scans with <code>__shfl_up_sync</code>; lane 31 of each warp stores its warp's total; after a barrier, warp 0 scans the warp totals; after another barrier, each thread adds the inclusive total of all <strong>previous</strong> warps.</p></div><textarea class="ex-starter" hidden>__device__ int block_inclusive_scan(int v, int *warp_totals) {
+    int lane = threadIdx.x % 32;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int y = __shfl_up_sync(0xffffffff, v, d);
+        if (lane &gt;= d) v += y;
+    }
+    return v;
+}
+
+__global__ void scan_block(const int *in, int *out) {
+    __shared__ int warp_totals[32];
+    out[threadIdx.x] = block_inclusive_scan(in[threadIdx.x], warp_totals);
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    for (int B : {32, 96, 256, 1024}) {
+        int *in, *out;
+        cudaMallocManaged(&amp;in, B * sizeof(int));
+        cudaMallocManaged(&amp;out, B * sizeof(int));
+        for (int i = 0; i &lt; B; i++) in[i] = (i * 13) % 7;
+        scan_block&lt;&lt;&lt;1, B&gt;&gt;&gt;(in, out);
+        CHECK_CUDA(cudaDeviceSynchronize());
+        int s = 0, bad = 0;
+        for (int i = 0; i &lt; B; i++) { s += in[i]; bad += out[i] != s; }
+        CHECK_INT(bad, 0);
+        cudaFree(in); cudaFree(out);
+    }
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 2 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(bad, 0);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">96</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">1024</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">B</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">13</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">scan_block</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">B</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">in</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    for (int B : {32, 96, 256, 1024}) {
+        int *in, *out;
+        cudaMallocManaged(&amp;in, B * sizeof(int));
+        cudaMallocManaged(&amp;out, B * sizeof(int));
+        for (int i = 0; i &lt; B; i++) in[i] = (i * 13) % 7;
+        scan_block&lt;&lt;&lt;1, B&gt;&gt;&gt;(in, out);
+        CHECK_CUDA(cudaDeviceSynchronize());
+        int s = 0, bad = 0;
+        for (int i = 0; i &lt; B; i++) { s += in[i]; bad += out[i] != s; }
+        CHECK_INT(bad, 0);
+        cudaFree(in); cudaFree(out);
+    }
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block_inclusive_scan</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">warp_totals</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="n">warp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">__shfl_up_sync</span><span class="p">(</span><span class="mh">0xffffffff</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">warp</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">warp</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">nwarps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nwarps</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">lane</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">__shfl_up_sync</span><span class="p">(</span><span class="mh">0xffffffff</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nwarps</span><span class="p">)</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">lane</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">warp</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">warp</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">scan_block</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">block_inclusive_scan</span><span class="p">(</span><span class="n">in</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">],</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__device__ int block_inclusive_scan(int v, int *warp_totals) {
+    int lane = threadIdx.x % 32, warp = threadIdx.x / 32;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int y = __shfl_up_sync(0xffffffff, v, d);
+        if (lane &gt;= d) v += y;
+    }
+    if (lane == 31) warp_totals[warp] = v;
+    __syncthreads();
+    if (warp == 0) {
+        int nwarps = blockDim.x / 32;
+        int w = lane &lt; nwarps ? warp_totals[lane] : 0;
+        for (int d = 1; d &lt; 32; d *= 2) {
+            int y = __shfl_up_sync(0xffffffff, w, d);
+            if (lane &gt;= d) w += y;
+        }
+        if (lane &lt; nwarps) warp_totals[lane] = w;
+    }
+    __syncthreads();
+    if (warp &gt; 0) v += warp_totals[warp - 1];
+    return v;
+}
+
+__global__ void scan_block(const int *in, int *out) {
+    __shared__ int warp_totals[32];
+    out[threadIdx.x] = block_inclusive_scan(in[threadIdx.x], warp_totals);
+}</textarea></div><ul>
+<li><strong>L2</strong> Lane and warp numbers.</li>
+<li><strong>L3–L6</strong> An inclusive scan within each warp (§11.2).</li>
+<li><strong>L7–L8</strong> The last lane holds the warp's total; publish it, then wait so that all totals are visible.</li>
+<li><strong>L9–L17</strong> The first warp scans the (at most 32) warp totals, turning them into inclusive running totals; lanes beyond the number of warps scan zeros and don't write.</li>
+<li><strong>L18</strong> Wait until the scanned totals are written.</li>
+<li><strong>L19</strong> Every thread in warp w adds the total of warps 0 … w−1. The starter stopped after the warp scan, so each warp restarted from zero.</li>
+</ul></div></details></div>
+<h2 id="13-3-scanning-large-arrays"><a class="anchor" href="#13-3-scanning-large-arrays">#</a>13.3 Scanning large arrays</h2>
+<p>A block scans at most a few thousand elements. For arrays of any size, the classic <strong>scan-then-propagate</strong> method uses three phases:</p>
+<ol>
+<li><strong>Block scans</strong>: each block scans its own chunk and writes its chunk's <strong>total</strong> to <code>block_sums[b]</code>.</li>
+<li><strong>Scan the block sums</strong> (recursively, if there are more block sums than one block can handle) to obtain each block's starting offset.</li>
+<li><strong>Propagate</strong>: each block adds its offset to every element of its chunk.</li>
+</ol>
+<p>That reads and writes the data twice. Modern libraries (CUB's <code>DeviceScan</code>) use a <strong>single-pass</strong> algorithm called <strong>decoupled look-back</strong>: each block publishes its aggregate as soon as it knows it, and looks back at its predecessors' published values (flagged as "aggregate only" or "inclusive prefix") to find its own offset without waiting for a second kernel. It reads and writes each element once, the same traffic as a copy.</p>
+<div class="quiz" data-qid="13-scan-compaction-q5" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>In the three-phase scan, what does phase 2 compute?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q5"><span class="opt-text">The final output</span></label><label class="opt" data-correct="1"><input type="radio" name="13-scan-compaction-q5"><span class="opt-text">An exclusive scan of the block totals, giving each block's starting offset</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q5"><span class="opt-text">The maximum of each block</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q5"><span class="opt-text">A histogram</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Phase 3 then adds those offsets to every element.</p></div></div>
+<div class="quiz" data-qid="13-scan-compaction-q6" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Why is a single-pass decoupled look-back scan faster than scan-then-propagate?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q6"><span class="opt-text">Each element is read and written only once</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q6"><span class="opt-text">It needs one kernel launch instead of three or more</span></label><label class="opt" data-correct="0"><input type="checkbox" name="13-scan-compaction-q6"><span class="opt-text">It does fewer additions</span></label><label class="opt" data-correct="0"><input type="checkbox" name="13-scan-compaction-q6"><span class="opt-text">It avoids all synchronisation</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>It still synchronises through flags in global memory, just without a kernel boundary.</p></div></div>
+<div class="exercise" data-eid="13-scan-compaction-ex2"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Propagate the block offsets</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Complete a large exclusive scan. The given <code>scan_chunks</code> exclusive-scans each 512-element chunk and writes each chunk's total to <code>sums</code>. Write the kernel <code>add_offsets(int *data, const int *offsets, int n)</code>, which adds <code>offsets[b]</code> to every element of chunk b, and the host function <code>void exclusive_scan(int *d, int n)</code>, which scans in place: scan the chunks, exclusive-scan <code>sums</code> (it's at most 512 long for the sizes tested, so one more <code>scan_chunks</code> call suffices), then add the offsets.</p></div><textarea class="ex-starter" hidden>constexpr int CH = 512;
+
+__global__ void scan_chunks(int *data, int n, int *sums) {
+    __shared__ int t[CH];
+    int base = blockIdx.x * CH;
+    for (int i = threadIdx.x; i &lt; CH; i += blockDim.x) t[i] = base + i &lt; n ? data[base + i] : 0;
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        int s = 0;
+        for (int i = 0; i &lt; CH; i++) { int v = t[i]; t[i] = s; s += v; }
+        if (sums) sums[blockIdx.x] = s;
+    }
+    __syncthreads();
+    for (int i = threadIdx.x; i &lt; CH; i += blockDim.x) if (base + i &lt; n) data[base + i] = t[i];
+}
+
+__global__ void add_offsets(int *data, const int *offsets, int n) {
+}
+
+void exclusive_scan(int *d, int n) {
+    int chunks = (n + CH - 1) / CH;
+    scan_chunks&lt;&lt;&lt;chunks, 128&gt;&gt;&gt;(d, n, nullptr);
+}</textarea><textarea class="ex-tests" hidden>#include &lt;vector&gt;
+int main() {
+    for (int n : {1, 511, 512, 513, 100000, 262144}) {
+        int *d;
+        cudaMallocManaged(&amp;d, n * sizeof(int));
+        std::vector&lt;int&gt; h(n);
+        for (int i = 0; i &lt; n; i++) h[i] = d[i] = (i * 31) % 11;
+        exclusive_scan(d, n);
+        CHECK_CUDA(cudaDeviceSynchronize());
+        int s = 0, bad = 0;
+        for (int i = 0; i &lt; n; i++) { bad += d[i] != s; s += h[i]; }
+        CHECK_INT(bad, 0);
+        cudaFree(d);
+    }
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 2 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(bad, 0);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">511</span><span class="p">,</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="mi">513</span><span class="p">,</span><span class="w"> </span><span class="mi">100000</span><span class="p">,</span><span class="w"> </span><span class="mi">262144</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">d</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">h</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">h</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">11</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">exclusive_scan</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">h</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;vector&gt;
+int main() {
+    for (int n : {1, 511, 512, 513, 100000, 262144}) {
+        int *d;
+        cudaMallocManaged(&amp;d, n * sizeof(int));
+        std::vector&lt;int&gt; h(n);
+        for (int i = 0; i &lt; n; i++) h[i] = d[i] = (i * 31) % 11;
+        exclusive_scan(d, n);
+        CHECK_CUDA(cudaDeviceSynchronize());
+        int s = 0, bad = 0;
+        for (int i = 0; i &lt; n; i++) { bad += d[i] != s; s += h[i]; }
+        CHECK_INT(bad, 0);
+        cudaFree(d);
+    }
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">CH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">scan_chunks</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">sums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">CH</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">CH</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">CH</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">CH</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">v</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sums</span><span class="p">)</span><span class="w"> </span><span class="n">sums</span><span class="p">[</span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">CH</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">add_offsets</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">offsets</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">offsets</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">CH</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">void</span><span class="w"> </span><span class="n">exclusive_scan</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">chunks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">CH</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">CH</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">sums</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="n">chunks</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">scan_chunks</span><span class="o">&lt;&lt;&lt;</span><span class="n">chunks</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">sums</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">scan_chunks</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="n">chunks</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">add_offsets</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">255</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">sums</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>constexpr int CH = 512;
+
+__global__ void scan_chunks(int *data, int n, int *sums) {
+    __shared__ int t[CH];
+    int base = blockIdx.x * CH;
+    for (int i = threadIdx.x; i &lt; CH; i += blockDim.x) t[i] = base + i &lt; n ? data[base + i] : 0;
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        int s = 0;
+        for (int i = 0; i &lt; CH; i++) { int v = t[i]; t[i] = s; s += v; }
+        if (sums) sums[blockIdx.x] = s;
+    }
+    __syncthreads();
+    for (int i = threadIdx.x; i &lt; CH; i += blockDim.x) if (base + i &lt; n) data[base + i] = t[i];
+}
+
+__global__ void add_offsets(int *data, const int *offsets, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) data[i] += offsets[i / CH];
+}
+
+void exclusive_scan(int *d, int n) {
+    if (n &lt;= 0) return;
+    int chunks = (n + CH - 1) / CH;
+    int *sums;
+    cudaMalloc(&amp;sums, chunks * sizeof(int));
+    scan_chunks&lt;&lt;&lt;chunks, 128&gt;&gt;&gt;(d, n, sums);
+    scan_chunks&lt;&lt;&lt;1, 128&gt;&gt;&gt;(sums, chunks, nullptr);
+    add_offsets&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(d, sums, n);
+    cudaFree(sums);
+}</textarea></div><ul>
+<li><strong>L3–L15</strong> The given chunk scan. It's deliberately simple (one thread scans sequentially after a coalesced load), so that the exercise focuses on the three-phase structure.</li>
+<li><strong>L17–L20</strong> Phase 3: element i belongs to chunk <code>i / CH</code>, and gets that chunk's offset. One thread per element, fully coalesced.</li>
+<li><strong>L23</strong> Nothing to do for an empty array.</li>
+<li><strong>L24–L26</strong> Space for one total per chunk.</li>
+<li><strong>L27</strong> Phase 1: scan each chunk and record its total.</li>
+<li><strong>L28</strong> Phase 2: an exclusive scan of the totals gives each chunk's offset. With at most 512 chunks, one block suffices; beyond that you'd recurse.</li>
+<li><strong>L29–L30</strong> Phase 3, then free the scratch space. The <code>cudaFree</code> doesn't need a synchronisation first: it waits for the device to finish using the memory. The starter only did phase 1, so every chunk restarted at zero.</li>
+</ul></div></details></div>
+<h2 id="13-4-compaction-partition-and-split"><a class="anchor" href="#13-4-compaction-partition-and-split">#</a>13.4 Compaction, partition and split</h2>
+<p><strong>Stream compaction</strong> with scan, unlike the atomic version of §9.2, preserves order and is deterministic:</p>
+<ol>
+<li><code>flag[i] = keep(x[i]) ? 1 : 0</code></li>
+<li><code>pos = exclusive_scan(flag)</code></li>
+<li><code>if (flag[i]) out[pos[i]] = x[i]</code>; the output size is <code>pos[n−1] + flag[n−1]</code>.</li>
+</ol>
+<p><strong>Partition</strong> puts the kept elements first and the rest after them, both in their original order: the rejected elements go to <code>total_kept + (i − pos[i])</code>, since <code>i − pos[i]</code> counts the rejected elements before i.</p>
+<p>The <strong>split</strong> used by radix sort is a partition on one bit of the key: keys with the bit equal to 0 first, then keys with 1, each group in its original order. Repeating a stable split for bits 0, 1, …, 31 sorts 32-bit keys (least-significant-digit radix sort). That's the module project.</p>
+<div class="quiz" data-qid="13-scan-compaction-q7" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>In scan-based compaction, how large is the output?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q7"><span class="opt-text"><code>pos[n−1]</code></span></label><label class="opt" data-correct="1"><input type="radio" name="13-scan-compaction-q7"><span class="opt-text"><code>pos[n−1] + flag[n−1]</code></span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q7"><span class="opt-text">n</span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q7"><span class="opt-text">The number of threads</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>The exclusive scan doesn't include the last element's own flag.</p></div></div>
+<div class="quiz" data-qid="13-scan-compaction-q8" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>What advantages does scan-based compaction have over an atomic counter?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q8"><span class="opt-text">The output preserves the input order</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q8"><span class="opt-text">The result is deterministic</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q8"><span class="opt-text">There's no contended atomic</span></label><label class="opt" data-correct="0"><input type="checkbox" name="13-scan-compaction-q8"><span class="opt-text">It needs only one pass over the data</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>It needs a pass for flags and scan, and one for the scatter (they can be fused).</p></div></div>
+<div class="exercise" data-eid="13-scan-compaction-ex3"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">The scatter of a stable compaction</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p><code>pos</code> holds the exclusive scan of <code>flag</code> (1 = keep). Write <code>__global__ void scatter_partition(const int *x, const int *flag, const int *pos, int n, int *out)</code>, which <strong>partitions</strong> the array: kept elements go to <code>out[pos[i]]</code> in order, and rejected elements go after all kept ones, also in order. The total number of kept elements is <code>pos[n−1] + flag[n−1]</code>.</p></div><textarea class="ex-starter" hidden>__global__ void scatter_partition(const int *x, const int *flag, const int *pos, int n, int *out) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt;= n) return;
+    if (flag[i]) out[pos[i]] = x[i];
+    else out[i] = x[i];
+}</textarea><textarea class="ex-tests" hidden>#include &lt;vector&gt;
+int main() {
+    const int n = 3000;
+    int *x, *flag, *pos, *out;
+    cudaMallocManaged(&amp;x, n * sizeof(int)); cudaMallocManaged(&amp;flag, n * sizeof(int));
+    cudaMallocManaged(&amp;pos, n * sizeof(int)); cudaMallocManaged(&amp;out, n * sizeof(int));
+    std::vector&lt;int&gt; want_kept, want_rest;
+    int s = 0;
+    for (int i = 0; i &lt; n; i++) {
+        x[i] = i;
+        flag[i] = ((i * 7) % 10) &lt; 3;
+        pos[i] = s; s += flag[i];
+        (flag[i] ? want_kept : want_rest).push_back(i);
+    }
+    scatter_partition&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(x, flag, pos, n, out);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    std::vector&lt;int&gt; want = want_kept;
+    want.insert(want.end(), want_rest.begin(), want_rest.end());
+    int bad = 0;
+    for (int i = 0; i &lt; n; i++) bad += out[i] != want[i];
+    CHECK_INT(bad, 0);
+    cudaFree(x); cudaFree(flag); cudaFree(pos); cudaFree(out);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 2 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(bad, 0);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3000</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">flag</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span><span class="w"> </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">flag</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span><span class="w"> </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">want_kept</span><span class="p">,</span><span class="w"> </span><span class="n">want_rest</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">flag</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">7</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">pos</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">flag</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="p">(</span><span class="n">flag</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">want_kept</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">want_rest</span><span class="p">).</span><span class="n">push_back</span><span class="p">(</span><span class="n">i</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">scatter_partition</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">255</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">flag</span><span class="p">,</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">want</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">want_kept</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">want</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="n">want</span><span class="p">.</span><span class="n">end</span><span class="p">(),</span><span class="w"> </span><span class="n">want_rest</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">want_rest</span><span class="p">.</span><span class="n">end</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">want</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">flag</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">pos</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;vector&gt;
+int main() {
+    const int n = 3000;
+    int *x, *flag, *pos, *out;
+    cudaMallocManaged(&amp;x, n * sizeof(int)); cudaMallocManaged(&amp;flag, n * sizeof(int));
+    cudaMallocManaged(&amp;pos, n * sizeof(int)); cudaMallocManaged(&amp;out, n * sizeof(int));
+    std::vector&lt;int&gt; want_kept, want_rest;
+    int s = 0;
+    for (int i = 0; i &lt; n; i++) {
+        x[i] = i;
+        flag[i] = ((i * 7) % 10) &lt; 3;
+        pos[i] = s; s += flag[i];
+        (flag[i] ? want_kept : want_rest).push_back(i);
+    }
+    scatter_partition&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(x, flag, pos, n, out);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    std::vector&lt;int&gt; want = want_kept;
+    want.insert(want.end(), want_rest.begin(), want_rest.end());
+    int bad = 0;
+    for (int i = 0; i &lt; n; i++) bad += out[i] != want[i];
+    CHECK_INT(bad, 0);
+    cudaFree(x); cudaFree(flag); cudaFree(pos); cudaFree(out);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">scatter_partition</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">flag</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">kept_total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pos</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">flag</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">flag</span><span class="p">[</span><span class="n">i</span><span class="p">])</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">pos</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">kept_total</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pos</span><span class="p">[</span><span class="n">i</span><span class="p">])]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void scatter_partition(const int *x, const int *flag, const int *pos, int n, int *out) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt;= n) return;
+    int kept_total = pos[n - 1] + flag[n - 1];
+    if (flag[i]) out[pos[i]] = x[i];
+    else out[kept_total + (i - pos[i])] = x[i];
+}</textarea></div><ul>
+<li><strong>L4</strong> The number of kept elements: the exclusive scan's last value plus the last flag.</li>
+<li><strong>L5</strong> Kept elements go to their scanned position.</li>
+<li><strong>L6</strong> For a rejected element, <code>i − pos[i]</code> is the number of rejected elements before it (all elements before it, minus the kept ones), so it lands after all kept elements, in its original order. The starter wrote rejected elements to <code>out[i]</code>, colliding with kept elements' slots and leaving gaps. This exact computation, applied to one bit of the key, is the radix-sort split.</li>
+</ul></div></details></div>
+<div class="exercise" data-eid="13-scan-compaction-ex4"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Segmented scan within a warp</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>A <strong>segmented</strong> scan restarts at the beginning of each segment, marked by a head flag. Write <code>__device__ int warp_segmented_scan(int v, bool head)</code>: an inclusive sum scan over the 32 lanes of a warp that doesn't add values across segment boundaries. Use the standard trick: also scan the head flags as "has this lane seen a head within distance d?", and only add a neighbour's value if no head lies strictly between, i.e. the current lane's segment flag is not yet set.</p></div><textarea class="ex-starter" hidden>__device__ int warp_segmented_scan(int v, bool head) {
+    int lane = threadIdx.x % 32;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int y = __shfl_up_sync(0xffffffff, v, d);
+        if (lane &gt;= d) v += y;
+    }
+    return v;
+}</textarea><textarea class="ex-tests" hidden>__global__ void seg_k(const int *in, const int *heads, int *out) {
+    out[threadIdx.x] = warp_segmented_scan(in[threadIdx.x], heads[threadIdx.x] != 0);
+}
+int main() {
+    int *in, *heads, *out;
+    cudaMallocManaged(&amp;in, 64 * sizeof(int));
+    cudaMallocManaged(&amp;heads, 64 * sizeof(int));
+    cudaMallocManaged(&amp;out, 64 * sizeof(int));
+    for (int i = 0; i &lt; 64; i++) { in[i] = 1 + i % 3; heads[i] = (i % 32 == 0) || i == 5 || i == 6 || i == 20 || i == 45; }
+    seg_k&lt;&lt;&lt;1, 64&gt;&gt;&gt;(in, heads, out);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    int bad = 0, s = 0;
+    for (int i = 0; i &lt; 64; i++) {
+        if (heads[i]) s = 0;
+        s += in[i];
+        bad += out[i] != s;
+    }
+    CHECK_INT(bad, 0);
+    CHECK_INT(out[5], in[5]);                 // a segment of length one
+    cudaFree(in); cudaFree(heads); cudaFree(out);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 3 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(bad, 0);</code></li><li><code>CHECK_INT(out[5], in[5]);                 // a segment of length one</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">seg_k</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">heads</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">warp_segmented_scan</span><span class="p">(</span><span class="n">in</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">],</span><span class="w"> </span><span class="n">heads</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">heads</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">heads</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="n">heads</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">32</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">6</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">20</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">45</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">seg_k</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">heads</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">heads</span><span class="p">[</span><span class="n">i</span><span class="p">])</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="n">bad</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="mi">5</span><span class="p">],</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="mi">5</span><span class="p">]);</span><span class="w">                 </span><span class="c1">// a segment of length one</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">in</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">heads</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void seg_k(const int *in, const int *heads, int *out) {
+    out[threadIdx.x] = warp_segmented_scan(in[threadIdx.x], heads[threadIdx.x] != 0);
+}
+int main() {
+    int *in, *heads, *out;
+    cudaMallocManaged(&amp;in, 64 * sizeof(int));
+    cudaMallocManaged(&amp;heads, 64 * sizeof(int));
+    cudaMallocManaged(&amp;out, 64 * sizeof(int));
+    for (int i = 0; i &lt; 64; i++) { in[i] = 1 + i % 3; heads[i] = (i % 32 == 0) || i == 5 || i == 6 || i == 20 || i == 45; }
+    seg_k&lt;&lt;&lt;1, 64&gt;&gt;&gt;(in, heads, out);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    int bad = 0, s = 0;
+    for (int i = 0; i &lt; 64; i++) {
+        if (heads[i]) s = 0;
+        s += in[i];
+        bad += out[i] != s;
+    }
+    CHECK_INT(bad, 0);
+    CHECK_INT(out[5], in[5]);                 // a segment of length one
+    cudaFree(in); cudaFree(heads); cudaFree(out);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp_segmented_scan</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">head</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">__shfl_up_sync</span><span class="p">(</span><span class="mh">0xffffffff</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">__shfl_up_sync</span><span class="p">(</span><span class="mh">0xffffffff</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="n">f</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">g</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__device__ int warp_segmented_scan(int v, bool head) {
+    int lane = threadIdx.x % 32;
+    int f = head ? 1 : 0;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int y = __shfl_up_sync(0xffffffff, v, d);
+        int g = __shfl_up_sync(0xffffffff, f, d);
+        if (lane &gt;= d) {
+            if (!f) v += y;
+            f |= g;
+        }
+    }
+    return v;
+}</textarea></div><ul>
+<li><strong>L3</strong> <code>f</code> means "a segment head lies between my segment's start and me, inclusive" — initially, whether I am a head.</li>
+<li><strong>L4–L11</strong> The Hillis–Steele scan of pairs (value, flag), with the combine rule: if I've already reached my segment's head (<code>f</code> set), values from further left belong to another segment, so I don't add them; either way, I inherit the neighbour's flag (<code>f |= g</code>), because a head anywhere in the range I've now covered bounds my segment. Both shuffles are executed by every lane, as the full mask requires. The starter ignored the heads altogether.</li>
+<li>This (value, flag) operator is associative, so it can be used in any scan algorithm, including block-wide and device-wide ones. Segmented scans process many small, variable-length sequences in one launch: per-row operations on sparse matrices, per-sentence operations on batches of text.</li>
+</ul></div></details></div>
+<h2 id="13-5-libraries"><a class="anchor" href="#13-5-libraries">#</a>13.5 Libraries</h2>
+<p>CUB provides every variant:</p>
+<div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="n">cub</span><span class="o">::</span><span class="n">DeviceScan</span><span class="o">::</span><span class="n">ExclusiveSum</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">tmp_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">d_in</span><span class="p">,</span><span class="w"> </span><span class="n">d_out</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">                 </span><span class="c1">// scans</span>
+</span><span class="ln"><span class="n">cub</span><span class="o">::</span><span class="n">DeviceScan</span><span class="o">::</span><span class="n">InclusiveScan</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">tmp_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">d_in</span><span class="p">,</span><span class="w"> </span><span class="n">d_out</span><span class="p">,</span><span class="w"> </span><span class="n">cub</span><span class="o">::</span><span class="n">Max</span><span class="p">(),</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="n">cub</span><span class="o">::</span><span class="n">DeviceSelect</span><span class="o">::</span><span class="n">Flagged</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">tmp_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">d_in</span><span class="p">,</span><span class="w"> </span><span class="n">d_flags</span><span class="p">,</span><span class="w"> </span><span class="n">d_out</span><span class="p">,</span><span class="w"> </span><span class="n">d_num</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">    </span><span class="c1">// compaction</span>
+</span><span class="ln"><span class="n">cub</span><span class="o">::</span><span class="n">DevicePartition</span><span class="o">::</span><span class="n">If</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">tmp_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">d_in</span><span class="p">,</span><span class="w"> </span><span class="n">d_out</span><span class="p">,</span><span class="w"> </span><span class="n">d_num</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">pred</span><span class="p">);</span>
+</span><span class="ln"><span class="n">cub</span><span class="o">::</span><span class="n">DeviceRadixSort</span><span class="o">::</span><span class="n">SortKeys</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span><span class="w"> </span><span class="n">tmp_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">d_keys_in</span><span class="p">,</span><span class="w"> </span><span class="n">d_keys_out</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">      </span><span class="c1">// sorting</span>
+</span><span class="ln"><span class="n">cub</span><span class="o">::</span><span class="n">BlockScan</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="p">(</span><span class="n">temp</span><span class="p">).</span><span class="n">ExclusiveSum</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">);</span><span class="w">                             </span><span class="c1">// inside a kernel</span>
+</span></code></pre><textarea class="raw" hidden>cub::DeviceScan::ExclusiveSum(tmp, tmp_bytes, d_in, d_out, n);                 // scans
+cub::DeviceScan::InclusiveScan(tmp, tmp_bytes, d_in, d_out, cub::Max(), n);
+cub::DeviceSelect::Flagged(tmp, tmp_bytes, d_in, d_flags, d_out, d_num, n);    // compaction
+cub::DevicePartition::If(tmp, tmp_bytes, d_in, d_out, d_num, n, pred);
+cub::DeviceRadixSort::SortKeys(tmp, tmp_bytes, d_keys_in, d_keys_out, n);      // sorting
+cub::BlockScan&lt;int, 256&gt;(temp).ExclusiveSum(v, v);                             // inside a kernel</textarea></div>
+<p>Thrust's <code>thrust::exclusive_scan</code>, <code>thrust::copy_if</code>, <code>thrust::partition</code> and <code>thrust::sort</code> call these. They implement decoupled look-back and are close to memory-bandwidth speed.</p>
+<div class="quiz" data-qid="13-scan-compaction-q9" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>Which CUB call performs stream compaction with a flag array?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q9"><span class="opt-text"><code>cub::DeviceReduce::Sum</code></span></label><label class="opt" data-correct="1"><input type="radio" name="13-scan-compaction-q9"><span class="opt-text"><code>cub::DeviceSelect::Flagged</code></span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q9"><span class="opt-text"><code>cub::DeviceScan::InclusiveSum</code></span></label><label class="opt" data-correct="0"><input type="radio" name="13-scan-compaction-q9"><span class="opt-text"><code>cub::BlockLoad</code></span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>DeviceSelect also offers <code>If</code> (with a predicate) and <code>Unique</code>.</p></div></div>
+<div class="quiz" data-qid="13-scan-compaction-q10" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about scan libraries are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q10"><span class="opt-text">CUB's DeviceScan uses a single-pass decoupled look-back algorithm</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q10"><span class="opt-text">Thrust's scan and copy_if are built on CUB</span></label><label class="opt" data-correct="0"><input type="checkbox" name="13-scan-compaction-q10"><span class="opt-text">Library scans only support addition</span></label><label class="opt" data-correct="1"><input type="checkbox" name="13-scan-compaction-q10"><span class="opt-text">Block-level primitives like <code>cub::BlockScan</code> can be used inside your own kernels</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Any associative operator can be supplied.</p></div></div>
+<h2 id="module-project-radix-sort-from-scratch"><a class="anchor" href="#module-project-radix-sort-from-scratch">#</a>Module project: radix sort from scratch</h2>
+<p><strong>Goal.</strong> Sort 2²⁰ random 32-bit unsigned keys with a <strong>least-significant-bit radix sort</strong> built only from this module's pieces. Each of the 32 passes performs a stable split on one bit:</p>
+<ol>
+<li><code>flags[i] = 1</code> if bit b of key i is <strong>0</strong>;</li>
+<li>an exclusive scan of the flags (the three-phase scan from §13.3, with a block-level shuffle scan from §13.2 as the chunk scan);</li>
+<li>the partition scatter from §13.4: 0-bit keys to <code>pos[i]</code>, 1-bit keys to <code>zeros + i − pos[i]</code>, into a second buffer;</li>
+<li>swap the buffers.</li>
+</ol>
+<p>Because each split is stable, after the pass for bit b the keys are sorted by their lowest b + 1 bits, and after 32 passes they're fully sorted. Verify against <code>std::sort</code>, and time the GPU sort against the CPU sort.</p>
+<details class="answer"><summary>Full solution with line-by-line explanation</summary><div class="answer-body"><div class="code runnable" data-lang="cuda" data-mode="gpu"><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;chrono&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block_exclusive_scan</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">warp_totals</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="n">warp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">__shfl_up_sync</span><span class="p">(</span><span class="mh">0xffffffff</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">warp</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">warp</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">lane</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">__shfl_up_sync</span><span class="p">(</span><span class="mh">0xffffffff</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">lane</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">warp</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="n">warp</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">flag_and_scan</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="o">*</span><span class="n">keys</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">bit</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">block_sums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="p">((</span><span class="n">keys</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">bit</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">1u</span><span class="p">))</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">block_exclusive_scan</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">pos</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">e</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">block_sums</span><span class="p">[</span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">f</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">scan_sums</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">total</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">carry</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">carry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">m</span><span class="p">;</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">B</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">sums</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">block_exclusive_scan</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">warp_totals</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="n">sums</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">carry</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">e</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">carry</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">carry</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">split_scatter</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">offsets</span><span class="p">,</span>
+</span><span class="ln"><span class="w">                              </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">zeros</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">bit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pos</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">offsets</span><span class="p">[</span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">dst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="n">k</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">bit</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">1u</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">*</span><span class="n">zeros</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">p</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="n">dst</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">k</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">void</span><span class="w"> </span><span class="n">radix_sort</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="o">*</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="o">*</span><span class="n">d_tmp</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">B</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">zeros</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="n">blocks</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">zeros</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">bit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">bit</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">bit</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">flag_and_scan</span><span class="o">&lt;&lt;&lt;</span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">bit</span><span class="p">,</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">sums</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">scan_sums</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="n">zeros</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">split_scatter</span><span class="o">&lt;&lt;&lt;</span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">d_tmp</span><span class="p">,</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">sums</span><span class="p">,</span><span class="w"> </span><span class="n">zeros</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">bit</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">swap</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">d_tmp</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">pos</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">sums</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">zeros</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="o">&gt;</span><span class="w"> </span><span class="n">h</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">12345</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="o">&amp;</span><span class="n">k</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">h</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">13</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">17</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="o">*</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">d_tmp</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">unsigned</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">d_tmp</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">unsigned</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMemcpy</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">unsigned</span><span class="p">),</span><span class="w"> </span><span class="n">cudaMemcpyHostToDevice</span><span class="p">);</span>
+</span><span class="ln">
+</span><span class="ln"><span class="w">    </span><span class="n">radix_sort</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">d_tmp</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">                                   </span><span class="c1">// warm-up run</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMemcpy</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">unsigned</span><span class="p">),</span><span class="w"> </span><span class="n">cudaMemcpyHostToDevice</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEvent_t</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventCreate</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span><span class="w"> </span><span class="n">cudaEventCreate</span><span class="p">(</span><span class="o">&amp;</span><span class="n">b</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventRecord</span><span class="p">(</span><span class="n">a</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">radix_sort</span><span class="p">(</span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">d_tmp</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventRecord</span><span class="p">(</span><span class="n">b</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventSynchronize</span><span class="p">(</span><span class="n">b</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">gpu_ms</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventElapsedTime</span><span class="p">(</span><span class="o">&amp;</span><span class="n">gpu_ms</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span>
+</span><span class="ln">
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="o">&gt;</span><span class="w"> </span><span class="n">got</span><span class="p">(</span><span class="n">n</span><span class="p">),</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">h</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMemcpy</span><span class="p">(</span><span class="n">got</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">d_keys</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">unsigned</span><span class="p">),</span><span class="w"> </span><span class="n">cudaMemcpyDeviceToHost</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">t0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">sort</span><span class="p">(</span><span class="n">ref</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">ref</span><span class="p">.</span><span class="n">end</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">cpu_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">duration</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">milli</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="p">).</span><span class="n">count</span><span class="p">();</span>
+</span><span class="ln">
+</span><span class="ln"><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">got</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">ref</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"sorted %d keys: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"matches std::sort"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">"WRONG"</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"first keys: %u %u %u ... last: %u</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">got</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="n">got</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="n">got</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="n">got</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">]);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"GPU radix sort (32 one-bit passes): %.2f ms = %.0f Mkeys/s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">gpu_ms</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">gpu_ms</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e3</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"CPU std::sort:                      %.2f ms</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">cpu_ms</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">d_keys</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">d_tmp</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+#include &lt;vector&gt;
+#include &lt;algorithm&gt;
+#include &lt;chrono&gt;
+#include &lt;utility&gt;
+
+constexpr int B = 512;
+
+__device__ int block_exclusive_scan(int v, int *warp_totals) {
+    int lane = threadIdx.x % 32, warp = threadIdx.x / 32;
+    int x = v;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int y = __shfl_up_sync(0xffffffff, x, d);
+        if (lane &gt;= d) x += y;
+    }
+    if (lane == 31) warp_totals[warp] = x;
+    __syncthreads();
+    if (warp == 0) {
+        int w = lane &lt; B / 32 ? warp_totals[lane] : 0;
+        for (int d = 1; d &lt; 32; d *= 2) {
+            int y = __shfl_up_sync(0xffffffff, w, d);
+            if (lane &gt;= d) w += y;
+        }
+        warp_totals[lane] = w;
+    }
+    __syncthreads();
+    int offset = warp &gt; 0 ? warp_totals[warp - 1] : 0;
+    return offset + x - v;
+}
+
+__global__ void flag_and_scan(const unsigned *keys, int n, int bit, int *pos, int *block_sums) {
+    __shared__ int warp_totals[32];
+    int i = blockIdx.x * B + threadIdx.x;
+    int f = (i &lt; n &amp;&amp; !((keys[i] &gt;&gt; bit) &amp; 1u)) ? 1 : 0;
+    int e = block_exclusive_scan(f, warp_totals);
+    if (i &lt; n) pos[i] = e;
+    if (threadIdx.x == B - 1) block_sums[blockIdx.x] = e + f;
+}
+
+__global__ void scan_sums(int *sums, int m, int *total) {
+    __shared__ int warp_totals[32];
+    __shared__ int carry;
+    if (threadIdx.x == 0) carry = 0;
+    __syncthreads();
+    for (int base = 0; base &lt; m; base += B) {
+        int i = base + threadIdx.x;
+        int v = i &lt; m ? sums[i] : 0;
+        int e = block_exclusive_scan(v, warp_totals);
+        if (i &lt; m) sums[i] = carry + e;
+        __syncthreads();
+        if (threadIdx.x == B - 1) carry += e + v;
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) *total = carry;
+}
+
+__global__ void split_scatter(const unsigned *in, unsigned *out, const int *pos, const int *offsets,
+                              const int *zeros, int n, int bit) {
+    int i = blockIdx.x * B + threadIdx.x;
+    if (i &gt;= n) return;
+    unsigned k = in[i];
+    int p = pos[i] + offsets[blockIdx.x];
+    int dst = ((k &gt;&gt; bit) &amp; 1u) ? *zeros + (i - p) : p;
+    out[dst] = k;
+}
+
+void radix_sort(unsigned *d_keys, unsigned *d_tmp, int n) {
+    int blocks = (n + B - 1) / B;
+    int *pos, *sums, *zeros;
+    cudaMalloc(&amp;pos, n * sizeof(int));
+    cudaMalloc(&amp;sums, blocks * sizeof(int));
+    cudaMalloc(&amp;zeros, sizeof(int));
+    for (int bit = 0; bit &lt; 32; bit++) {
+        flag_and_scan&lt;&lt;&lt;blocks, B&gt;&gt;&gt;(d_keys, n, bit, pos, sums);
+        scan_sums&lt;&lt;&lt;1, B&gt;&gt;&gt;(sums, blocks, zeros);
+        split_scatter&lt;&lt;&lt;blocks, B&gt;&gt;&gt;(d_keys, d_tmp, pos, sums, zeros, n, bit);
+        std::swap(d_keys, d_tmp);
+    }
+    cudaFree(pos); cudaFree(sums); cudaFree(zeros);
+}
+
+int main() {
+    const int n = 1 &lt;&lt; 20;
+    std::vector&lt;unsigned&gt; h(n);
+    unsigned s = 12345;
+    for (unsigned &amp;k : h) { s ^= s &lt;&lt; 13; s ^= s &gt;&gt; 17; s ^= s &lt;&lt; 5; k = s; }
+    unsigned *d_keys, *d_tmp;
+    cudaMalloc(&amp;d_keys, n * sizeof(unsigned));
+    cudaMalloc(&amp;d_tmp, n * sizeof(unsigned));
+    cudaMemcpy(d_keys, h.data(), n * sizeof(unsigned), cudaMemcpyHostToDevice);
+
+    radix_sort(d_keys, d_tmp, n);                                   // warm-up run
+    cudaMemcpy(d_keys, h.data(), n * sizeof(unsigned), cudaMemcpyHostToDevice);
+    cudaEvent_t a, b;
+    cudaEventCreate(&amp;a); cudaEventCreate(&amp;b);
+    cudaEventRecord(a);
+    radix_sort(d_keys, d_tmp, n);
+    cudaEventRecord(b);
+    cudaEventSynchronize(b);
+    float gpu_ms;
+    cudaEventElapsedTime(&amp;gpu_ms, a, b);
+
+    std::vector&lt;unsigned&gt; got(n), ref = h;
+    cudaMemcpy(got.data(), d_keys, n * sizeof(unsigned), cudaMemcpyDeviceToHost);
+    auto t0 = std::chrono::steady_clock::now();
+    std::sort(ref.begin(), ref.end());
+    double cpu_ms = std::chrono::duration&lt;double, std::milli&gt;(std::chrono::steady_clock::now() - t0).count();
+
+    bool ok = got == ref;
+    printf(&quot;sorted %d keys: %s\n&quot;, n, ok ? &quot;matches std::sort&quot; : &quot;WRONG&quot;);
+    printf(&quot;first keys: %u %u %u ... last: %u\n&quot;, got[0], got[1], got[2], got[n - 1]);
+    printf(&quot;GPU radix sort (32 one-bit passes): %.2f ms = %.0f Mkeys/s\n&quot;, gpu_ms, n / gpu_ms / 1e3);
+    printf(&quot;CPU std::sort:                      %.2f ms\n&quot;, cpu_ms);
+    cudaFree(d_keys); cudaFree(d_tmp);
+    return ok ? 0 : 1;
+}</textarea></div>
+<ul>
+<li><strong>L1–L5</strong> Headers.</li>
+<li><strong>L7</strong> 512 threads per block, one key per thread.</li>
+<li><strong>L9–L29</strong> A block-wide <strong>exclusive</strong> scan built from shuffle scans (as in the exercise), returning the inclusive result minus the thread's own value.</li>
+<li><strong>L31–L38</strong> Phase 1 of each pass: flag the keys whose current bit is 0, scan the flags within the block, store each key's local position, and let the last thread record the block's count of zeros.</li>
+<li><strong>L40–L55</strong> Phase 2: one block scans the 2048 block counts in chunks of 512, carrying the running total between chunks, so it works for any number of blocks. The final total is the number of zero-bit keys in the whole array.</li>
+<li><strong>L57–L65</strong> Phase 3, fused with the scatter: a key's global position among the zero-bit keys is its local position plus its block's offset. A zero-bit key goes there; a one-bit key goes after all zero-bit keys, at <code>zeros + i − p</code> (the number of one-bit keys before it).</li>
+<li><strong>L67–L80</strong> The sort: 32 passes of three kernels, ping-ponging between the two key buffers. After an even number of swaps, the sorted keys end up back in the original buffer. The scratch arrays are freed at the end.</li>
+<li><strong>L83–L86</strong> A million random keys from a xorshift generator.</li>
+<li><strong>L87–L90</strong> Device buffers and upload.</li>
+<li><strong>L92–L101</strong> A warm-up sort (the first run pays one-time costs such as loading the kernels), a fresh upload, then the timed sort. The timing includes the scratch allocations inside <code>radix_sort</code>.</li>
+<li><strong>L103–L107</strong> Copy back, and time <code>std::sort</code> on the CPU for comparison.</li>
+<li><strong>L109–L115</strong> Verify and report.</li>
+</ul>
+<p>On the Tesla T4 behind the browser runner, a run printed:</p>
+<div class="code" data-lang="text" data-mode=""><div class="code-head"><span class="code-label">Output</span><span class="code-actions"></span></div><pre><code><span class="ln">sorted 1048576 keys: matches std::sort
+</span><span class="ln">first keys: 1033 1695 3002 ... last: 4294960826
+</span><span class="ln">GPU radix sort (32 one-bit passes): 3.64 ms = 288 Mkeys/s
+</span><span class="ln">CPU std::sort:                      88.90 ms
+</span></code></pre><textarea class="raw" hidden>sorted 1048576 keys: matches std::sort
+first keys: 1033 1695 3002 ... last: 4294960826
+GPU radix sort (32 one-bit passes): 3.64 ms = 288 Mkeys/s
+CPU std::sort:                      88.90 ms</textarea></div>
+<p>A sort built from nothing but scans and a scatter is 24× faster than <code>std::sort</code> on the server's CPU. Each pass reads every key twice, writes and re-reads its position, and scatters it: about 20 bytes per key per pass, or 32 × 20 B × 1 M ≈ 670 MB in total. That's roughly 185 GB/s, close to 60% of the T4's bandwidth, although the scattered writes are far from coalesced. Production radix sorts (CUB's <code>DeviceRadixSort</code>) are several times faster still: they process <strong>8 bits per pass</strong> (4 passes instead of 32) with per-block histograms, and use decoupled look-back to avoid the separate scan kernel. Module 14 builds the multi-bit version.</p></div></details>
+  <div class="module-done"><button class="btn" id="mark-done" data-mod="13-scan-compaction">Mark module as completed ✓</button></div>
+  <nav class="prevnext"><a class="prev" href="12-reduction.html">← 12. Parallel Reduction: From Naive to Near Peak</a><a class="next" href="../progress.html">See your progress →</a></nav>
+</article></main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../assets/search-index.js?v=4e8b063bab" defer></script>
+<script src="../assets/memviz.js?v=4e8b063bab" defer></script>
+<script src="../assets/widgets.js?v=4e8b063bab" defer></script>
+<script src="../assets/app.js?v=4e8b063bab" defer></script>
+</body>
+</html>
