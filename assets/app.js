@@ -57,7 +57,7 @@
 
   /* ------------------------------------------------------------ CUDA compiler service
    * Programs are compiled with nvcc and executed on an NVIDIA GPU by Compiler Explorer (godbolt.org). */
-  const BASE_FLAGS = ["-std=c++17", "-O2", "-lineinfo"];
+  const BASE_FLAGS = ["-std=c++17", "-O2", "-lineinfo", "--extended-lambda"];
   const NVCC_IDS = ["nvcc129u1", "nvcc128u1", "nvcc126u2", "nvcc131u1"];   // tried in order
   const lines = (arr) => (arr || []).map((x) => x.text).join("\n");
   const stripAnsi = (t) => (t || "").replace(/\x1b\[[0-9;]*m/g, "");

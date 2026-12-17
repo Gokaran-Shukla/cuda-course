@@ -12,7 +12,7 @@ DYN_SHARED = re.compile(
 
 def translate(src: str) -> str:
     src = DYN_SHARED.sub(lambda m: f"{m.group(1).strip()}* {m.group(2)} = ({m.group(1).strip()}*)cuemu::dyn_smem;", src)
-    src = LAUNCH.sub(lambda m: f"cuemu::launch(cuemu::cfg({m.group(2)}), {m.group(1)})(", src)
+    src = LAUNCH.sub(lambda m: f"cuemu::launch_any(cuemu::cfg({m.group(2)}), [&](auto&... a_) {{ {m.group(1)}(a_...); }})(", src)
     return '#include "cuemu.h"\n#line 1\n' + src
 
 
