@@ -374,7 +374,7 @@ inline cudaError_t cudaMemGetInfo(size_t* f, size_t* t) {
     size_t used = 0; for (auto& a : cuemu::allocs) used += a.second;
     *t = (size_t)80 << 30; *f = ((size_t)79 << 30) - used; return cudaSuccess;
 }
-inline cudaError_t cudaDeviceSynchronize() { return cuemu::last_error; }
+inline cudaError_t cudaDeviceSynchronize() { return cuemu::last_error == cudaErrorInvalidConfiguration ? cudaSuccess : cuemu::last_error; }
 inline cudaError_t cudaDeviceReset() { return cudaSuccess; }
 inline cudaError_t cudaSetDevice(int d) { return d == 0 ? cudaSuccess : (cuemu::last_error = cudaErrorInvalidDevice); }
 inline cudaError_t cudaGetDevice(int* d) { *d = 0; return cudaSuccess; }
@@ -419,7 +419,7 @@ inline cudaError_t cudaDeviceGetAttribute(int* v, cudaDeviceAttr a, int) {
 inline cudaError_t cudaStreamCreate(cudaStream_t* s) { *s = new CUstream_st{1}; return cudaSuccess; }
 inline cudaError_t cudaStreamCreateWithFlags(cudaStream_t* s, unsigned) { return cudaStreamCreate(s); }
 inline cudaError_t cudaStreamDestroy(cudaStream_t s) { delete s; return cudaSuccess; }
-inline cudaError_t cudaStreamSynchronize(cudaStream_t) { return cuemu::last_error; }
+inline cudaError_t cudaStreamSynchronize(cudaStream_t) { return cuemu::last_error == cudaErrorInvalidConfiguration ? cudaSuccess : cuemu::last_error; }
 inline cudaError_t cudaStreamQuery(cudaStream_t) { return cudaSuccess; }
 inline cudaError_t cudaStreamWaitEvent(cudaStream_t, cudaEvent_t, unsigned = 0) { return cudaSuccess; }
 typedef void (*cudaHostFn_t)(void*);
