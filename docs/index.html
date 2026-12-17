@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · CUDA Mastery</title>
+<meta name="description" content="An interactive C programming course from beginner to systems level, with tutorials, diagrams and step-by-step memory visualizations, single- and multiple-answer quizzes and an auto-graded exercise for every concept, and an ambitious project after every module, all with line-by-line solutions. Readers compile and run C in the browser. Similar to an online textbook or tutorial site.">
+<meta name="description" content="Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
+<script>try{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+
+</head>
+<body data-page="home" data-root="">
+<div class="progress-bar" id="readbar"></div>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" aria-label="Open navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">CU</span> <span>CUDA Mastery</span></a>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search the course…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <nav class="top-links">
+    <a href="playground.html">Playground</a>
+    <a href="arena.html">Practice Arena</a>
+    <a href="progress.html">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class=""><a href="modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li></ol><div class="side-foot"><a href="index.html#plan">Study plan</a> · <a href="cheatsheet.html">Cheat sheet</a></div></aside>
+  <main class="content" id="main">
+<section class="hero">
+  <h1>CUDA Mastery</h1>
+  <p class="lede">Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation. 1 modules, 10 quizzes, 5 auto-graded exercises,
+  0 step-by-step memory diagrams, and an ambitious project with a line-by-line solution after every module.
+  Compile every example with nvcc and run it on a real NVIDIA GPU, right in your browser.</p>
+  <div class="hero-cta">
+    <a class="btn big" id="continue-btn" href="modules/01-how-gpus-work.html">Start the course →</a>
+    <a class="btn ghost big" href="playground.html">Open the playground</a>
+  </div>
+  <div class="hero-stats" id="hero-stats"></div>
+</section>
+<section class="features">
+  <div><b>▶ Run on a real GPU</b><span>Every example compiles with nvcc and runs on an NVIDIA GPU via Compiler Explorer.</span></div>
+  <div><b>🧠 See the machine</b><span>Step through threads, warps, shared memory and global memory, and watch coalescing and bank conflicts happen.</span></div>
+  <div><b>✅ Quiz + exercise per concept</b><span>Single- and multiple-answer quizzes, auto-graded CUDA exercises.</span></div>
+  <div><b>🛠 Ambitious projects</b><span>A real GPU program at the end of every module, explained line by line.</span></div>
+</section>
+<h2 class="section-title">The modules</h2>
+<div class="cards"><h3 class="part-title">Part I · Foundations</h3><a class="card" href="modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><div class="card-top"><span class="cnum">01</span><span class="pill focus">★☆☆ Beginner</span></div><h3>How GPUs Work: Your First CUDA Program</h3><p>Why GPUs exist and what they are good at - latency-oriented CPUs versus throughput-oriented GPUs, and when a problem suits the GPU; the CUDA programming model - host and device, kernels, the &lt;&lt;&lt;grid, block&gt;&gt;&gt; launch, asynchrony and synchronisation; how nvcc turns one .cu file into CPU code plus PTX and SASS for the GPU, and what compute capability means; your first parallel kernels with threadIdx, blockIdx and blockDim; and querying the GPU you are running on. Project: a Mandelbrot-set renderer that computes every pixel in its own GPU thread.</p><div class="card-foot"><span>10 quizzes · 5 exercises · 10 h</span><span class="ring" data-mod="01-how-gpus-work"></span></div></a></div>
+<section id="plan" class="plan"><h2>Study plan</h2>
+<p>placeholder</p></section>
+</main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="assets/search-index.js" defer></script>
+<script src="assets/memviz.js" defer></script>
+<script src="assets/widgets.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
