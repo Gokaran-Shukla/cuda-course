@@ -593,7 +593,7 @@
 
   /* -------------------------------------------- CUDA: roofline model */
   W.roofline = (el, a) => {
-    const GPUS = { "A100 (FP32)": [19.5, 1555], "H100 SXM (FP32)": [67, 3350], "RTX 4090 (FP32)": [82.6, 1008], "T4 (FP32)": [8.1, 320], "A100 (FP64)": [9.7, 1555] };
+    const GPUS = { "T4 (FP32)": [8.1, 320], "A100 (FP32)": [19.5, 1555], "H100 SXM (FP32)": [67, 3350], "RTX 4090 (FP32)": [82.6, 1008], "A100 (FP64)": [9.7, 1555] };
     const KERNELS = [["vector add  c=a+b", 1 / 12], ["SAXPY  y=ax+y", 2 / 12], ["reduction (sum)", 1 / 4], ["5-point stencil", 6 / 8], ["naive matmul N=1024", 0.25], ["tiled matmul (TILE=32)", 8], ["register-blocked matmul", 40], ["N-body (all pairs)", 200]];
     el.innerHTML = `<div class="w-head"><span class="w-tag">Widget</span><b>The roofline model</b></div>
       <div class="w-row">GPU <select class="rf-g">${Object.keys(GPUS).map((k) => `<option>${k}</option>`).join("")}</select>
