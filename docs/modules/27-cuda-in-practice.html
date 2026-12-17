@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUDA in Practice: Builds, Tools, Testing and Portability · CUDA Mastery</title>
+<meta name="description" content="An interactive C programming course from beginner to systems level, with tutorials, diagrams and step-by-step memory visualizations, single- and multiple-answer quizzes and an auto-graded exercise for every concept, and an ambitious project after every module, all with line-by-line solutions. Readers compile and run C in the browser. Similar to an online textbook or tutorial site.">
+<meta name="description" content="Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
+<script>try{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css?v=0573fcd032">
+<link rel="stylesheet" href="../assets/pygments.css?v=0573fcd032">
+
+</head>
+<body data-page="module" data-root="../">
+<div class="progress-bar" id="readbar"></div>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" aria-label="Open navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">CU</span> <span>CUDA Mastery</span></a>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search the course…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <nav class="top-links">
+    <a href="../playground.html">Playground</a>
+    <a href="../arena.html">Practice Arena</a>
+    <a href="../progress.html">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class=""><a href="../modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li><li class=""><a href="../modules/02-threads-blocks-grids.html" data-mod="02-threads-blocks-grids"><span class="mnum">2</span><span class="mtitle">Threads, Blocks and Grids in 1-D, 2-D and 3-D</span><span class="mprog" data-mod="02-threads-blocks-grids"></span></a></li><li class=""><a href="../modules/03-memory-and-data-movement.html" data-mod="03-memory-and-data-movement"><span class="mnum">3</span><span class="mtitle">Memory Management and Data Movement</span><span class="mprog" data-mod="03-memory-and-data-movement"></span></a></li><li class=""><a href="../modules/04-errors-debugging-testing.html" data-mod="04-errors-debugging-testing"><span class="mnum">4</span><span class="mtitle">Error Handling, Debugging and Testing</span><span class="mprog" data-mod="04-errors-debugging-testing"></span></a></li><li class=""><a href="../modules/05-cpp-for-cuda.html" data-mod="05-cpp-for-cuda"><span class="mnum">5</span><span class="mtitle">Modern C++ for CUDA</span><span class="mprog" data-mod="05-cpp-for-cuda"></span></a></li><li class="side-part">Part II · The GPU Execution and Memory Model ★</li><li class=""><a href="../modules/06-gpu-architecture.html" data-mod="06-gpu-architecture"><span class="mnum">6</span><span class="mtitle">GPU Architecture: SMs, Warps, Divergence and Occupancy</span><span class="mprog" data-mod="06-gpu-architecture"></span></a></li><li class=""><a href="../modules/07-global-memory-coalescing.html" data-mod="07-global-memory-coalescing"><span class="mnum">7</span><span class="mtitle">Global Memory and Coalescing</span><span class="mprog" data-mod="07-global-memory-coalescing"></span></a></li><li class=""><a href="../modules/08-shared-memory-tiling.html" data-mod="08-shared-memory-tiling"><span class="mnum">8</span><span class="mtitle">Shared Memory, Tiling and Bank Conflicts</span><span class="mprog" data-mod="08-shared-memory-tiling"></span></a></li><li class=""><a href="../modules/09-synchronisation-atomics.html" data-mod="09-synchronisation-atomics"><span class="mnum">9</span><span class="mtitle">Synchronisation, Atomics and the Memory Model</span><span class="mprog" data-mod="09-synchronisation-atomics"></span></a></li><li class=""><a href="../modules/10-registers-constant-local.html" data-mod="10-registers-constant-local"><span class="mnum">10</span><span class="mtitle">Registers, Constant Memory, Local Memory and Spills</span><span class="mprog" data-mod="10-registers-constant-local"></span></a></li><li class=""><a href="../modules/11-warp-level-cooperative-groups.html" data-mod="11-warp-level-cooperative-groups"><span class="mnum">11</span><span class="mtitle">Warp-Level Programming and Cooperative Groups</span><span class="mprog" data-mod="11-warp-level-cooperative-groups"></span></a></li><li class="side-part">Part III · Parallel Algorithms and Patterns ★</li><li class=""><a href="../modules/12-reduction.html" data-mod="12-reduction"><span class="mnum">12</span><span class="mtitle">Parallel Reduction: From Naive to Near Peak</span><span class="mprog" data-mod="12-reduction"></span></a></li><li class=""><a href="../modules/13-scan-compaction.html" data-mod="13-scan-compaction"><span class="mnum">13</span><span class="mtitle">Prefix Sum (Scan) and Stream Compaction</span><span class="mprog" data-mod="13-scan-compaction"></span></a></li><li class=""><a href="../modules/14-histograms-sorting.html" data-mod="14-histograms-sorting"><span class="mnum">14</span><span class="mtitle">Histograms and Sorting</span><span class="mprog" data-mod="14-histograms-sorting"></span></a></li><li class=""><a href="../modules/15-matrix-multiplication.html" data-mod="15-matrix-multiplication"><span class="mnum">15</span><span class="mtitle">Matrix Multiplication, from Naive to Register-Blocked</span><span class="mprog" data-mod="15-matrix-multiplication"></span></a></li><li class=""><a href="../modules/16-stencils-pdes.html" data-mod="16-stencils-pdes"><span class="mnum">16</span><span class="mtitle">Stencils, Convolution and PDE Solvers</span><span class="mprog" data-mod="16-stencils-pdes"></span></a></li><li class=""><a href="../modules/17-sparse-graphs.html" data-mod="17-sparse-graphs"><span class="mnum">17</span><span class="mtitle">Sparse Matrices and Graph Algorithms</span><span class="mprog" data-mod="17-sparse-graphs"></span></a></li><li class="side-part">Part IV · Performance Engineering and Concurrency</li><li class=""><a href="../modules/18-performance-nsight.html" data-mod="18-performance-nsight"><span class="mnum">18</span><span class="mtitle">Performance Analysis and Nsight</span><span class="mprog" data-mod="18-performance-nsight"></span></a></li><li class=""><a href="../modules/19-streams-graphs.html" data-mod="19-streams-graphs"><span class="mnum">19</span><span class="mtitle">Streams, Events, Concurrency and CUDA Graphs</span><span class="mprog" data-mod="19-streams-graphs"></span></a></li><li class=""><a href="../modules/20-unified-memory-multigpu.html" data-mod="20-unified-memory-multigpu"><span class="mnum">20</span><span class="mtitle">Unified Memory in Depth and Multi-GPU Programming</span><span class="mprog" data-mod="20-unified-memory-multigpu"></span></a></li><li class="side-part">Part V · Libraries, Advanced Features and Numerics</li><li class=""><a href="../modules/21-libraries.html" data-mod="21-libraries"><span class="mnum">21</span><span class="mtitle">The CUDA Libraries: Thrust, CUB, cuBLAS, cuFFT, cuRAND, cuSPARSE</span><span class="mprog" data-mod="21-libraries"></span></a></li><li class=""><a href="../modules/22-advanced-execution.html" data-mod="22-advanced-execution"><span class="mnum">22</span><span class="mtitle">Advanced Execution: Persistent Kernels, Cooperative Launch and Dynamic Parallelism</span><span class="mprog" data-mod="22-advanced-execution"></span></a></li><li class=""><a href="../modules/23-floating-point-tensor-cores.html" data-mod="23-floating-point-tensor-cores"><span class="mnum">23</span><span class="mtitle">Floating Point, Mixed Precision and Tensor Cores</span><span class="mprog" data-mod="23-floating-point-tensor-cores"></span></a></li><li class="side-part">Part VI · Applications and Practice</li><li class=""><a href="../modules/24-scientific-computing.html" data-mod="24-scientific-computing"><span class="mnum">24</span><span class="mtitle">Scientific Computing: N-Body, Molecular Dynamics and Monte Carlo</span><span class="mprog" data-mod="24-scientific-computing"></span></a></li><li class=""><a href="../modules/25-gpu-from-python.html" data-mod="25-gpu-from-python"><span class="mnum">25</span><span class="mtitle">GPU Programming from Python: Numba, CuPy and PyTorch</span><span class="mprog" data-mod="25-gpu-from-python"></span></a></li><li class=""><a href="../modules/26-capstone-neural-network.html" data-mod="26-capstone-neural-network"><span class="mnum">26</span><span class="mtitle">Capstone: Training a Neural Network from Scratch</span><span class="mprog" data-mod="26-capstone-neural-network"></span></a></li><li class="active"><a href="../modules/27-cuda-in-practice.html" data-mod="27-cuda-in-practice"><span class="mnum">27</span><span class="mtitle">CUDA in Practice: Builds, Tools, Testing and Portability</span><span class="mprog" data-mod="27-cuda-in-practice"></span></a></li></ol><div class="side-foot"><a href="../index.html#plan">Study plan</a> · <a href="../cheatsheet.html">Cheat sheet</a></div></aside>
+  <main class="content" id="main">
+<article class="module" data-module="27-cuda-in-practice">
+  <div class="module-hero">
+    <div class="kicker">Module 27 <span class="pill focus">★★★ Core</span><span class="pill">⏱ 9 h</span><span class="pill">4 quizzes</span><span class="pill">3 exercises</span><span class="pill">0 memory diagrams</span></div>
+    <h1>CUDA in Practice: Builds, Tools, Testing and Portability</h1>
+    <p class="lede">Turning kernels into maintainable software. How nvcc compiles (host and device passes, PTX, SASS, fat binaries) and how `-arch`, `-code` and `-gencode` decide which GPUs a binary runs on; driver and runtime version compatibility; reading PTX and SASS with cuobjdump and nvdisasm; CMake for CUDA projects; testing GPU code (CPU references, tolerances, edge cases, compute-sanitizer, CI); robust code organisation with RAII and checked errors; portability to AMD and others through HIP and higher-level models; and where to go next. Project: a small production-style toolkit (checked errors, move-only device buffers, occupancy-based launch sizing) with its own unit-test runner, run on the T4.</p>
+    <div class="mod-score" data-mod="27-cuda-in-practice"></div>
+  </div>
+  <details class="toc" open><summary>In this module</summary><ol><li><a href="#27-1-how-nvcc-compiles">27.1 How nvcc compiles</a></li><li><a href="#27-2-building-with-cmake">27.2 Building with CMake</a></li><li><a href="#27-3-testing-gpu-code">27.3 Testing GPU code</a></li><li><a href="#27-4-structure-and-robustness">27.4 Structure and robustness</a></li><li><a href="#27-5-portability">27.5 Portability</a></li><li><a href="#27-6-where-to-go-next">27.6 Where to go next</a></li><li><a href="#module-project-a-small-production-toolkit">Module project: a small production toolkit</a></li></ol></details>
+  <p>The previous 26 modules were about making kernels correct and fast. This one is about everything around them: building for the right GPUs, knowing what the compiler produced, testing, structuring code so it stays correct as it grows, and running on hardware that isn't NVIDIA's.</p>
+<h2 id="27-1-how-nvcc-compiles"><a class="anchor" href="#27-1-how-nvcc-compiles">#</a>27.1 How nvcc compiles</h2>
+<p>A <code>.cu</code> file contains host and device code. <code>nvcc</code> splits it:</p>
+<ol>
+<li>The <strong>device</strong> code is compiled for each requested virtual architecture into <strong>PTX</strong> (a stable, documented virtual instruction set), and then by <code>ptxas</code> into <strong>SASS</strong>, the real machine code of a specific GPU generation.</li>
+<li>The <strong>host</strong> code (with <code>&lt;&lt;&lt;&gt;&gt;&gt;</code> replaced by runtime calls) goes to the host compiler (g++, clang, MSVC).</li>
+<li>The results are bundled into a <strong>fat binary</strong> embedded in the executable, which can hold SASS for several GPUs plus PTX.</li>
+</ol>
+<p>At run time the driver picks the SASS matching the GPU; if there is none, it <strong>JIT-compiles</strong> embedded PTX for the GPU (slow on first run, cached afterwards). Compatibility rules:</p>
+<ul>
+<li>SASS for compute capability X.y runs on X.z with z ≥ y (same major version), not on other major versions.</li>
+<li>PTX for compute capability X.y can be JIT-compiled for any GPU with capability ≥ X.y, including future ones.</li>
+</ul>
+<p>The flags:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-arch=sm_75</code></td>
+<td>shorthand: SASS for sm_75 plus PTX for compute_75 (what this course's runner uses)</td>
+</tr>
+<tr>
+<td><code>-gencode arch=compute_80,code=sm_80</code></td>
+<td>one virtual → real pair; repeat for each target</td>
+</tr>
+<tr>
+<td><code>-gencode arch=compute_90,code=compute_90</code></td>
+<td>embed PTX only, for forward compatibility</td>
+</tr>
+<tr>
+<td><code>-arch=native</code> / <code>-arch=all-major</code></td>
+<td>the GPUs in this machine / every major architecture</td>
+</tr>
+</tbody>
+</table>
+<p>A typical release build lists SASS for every GPU generation you support plus PTX for the newest. Too many targets mean long compile times and big binaries.</p>
+<p><strong>Versions.</strong> The <strong>driver</strong> (installed with the GPU driver, <code>cudaDriverGetVersion</code>) must be at least as new as the <strong>runtime/toolkit</strong> the program was built with (<code>cudaRuntimeGetVersion</code>), with <em>minor-version compatibility</em> allowing, for example, a 12.9 runtime on any 12.x driver for most features. The project's T4 shows driver 13.0 with a 12.9 runtime: an older toolkit on a newer driver is always fine.</p>
+<p><strong>Inspecting the output.</strong> <code>nvcc -ptx</code> (or the PTX button in this course's code blocks) shows PTX; <code>cuobjdump -sass app</code> and <code>nvdisasm</code> show SASS; <code>-Xptxas -v</code> prints registers, shared memory and spills per kernel (Module 10); <code>cuobjdump -lelf</code> lists which architectures a binary contains. Reading SASS for a hot loop is the definitive way to check whether loads are vectorised, loops unrolled or registers spilled.</p>
+<div class="quiz" data-qid="27-cuda-in-practice-q1" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>A program was compiled with <code>-gencode arch=compute_70,code=sm_70</code> only. What happens on an sm_80 (Ampere) GPU?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="27-cuda-in-practice-q1"><span class="opt-text">The driver JIT-compiles the embedded PTX</span></label><label class="opt" data-correct="1"><input type="radio" name="27-cuda-in-practice-q1"><span class="opt-text">It fails to launch kernels: there is no SASS for sm_8x and no PTX to JIT-compile</span></label><label class="opt" data-correct="0"><input type="radio" name="27-cuda-in-practice-q1"><span class="opt-text">It runs the sm_70 SASS unchanged</span></label><label class="opt" data-correct="0"><input type="radio" name="27-cuda-in-practice-q1"><span class="opt-text">It runs on the CPU</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>SASS is only compatible within a major version; with no PTX there's nothing to JIT.</p></div></div>
+<div class="quiz" data-qid="27-cuda-in-practice-q2" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about PTX and SASS are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="27-cuda-in-practice-q2"><span class="opt-text">PTX is a virtual ISA that can be JIT-compiled for newer GPUs</span></label><label class="opt" data-correct="1"><input type="checkbox" name="27-cuda-in-practice-q2"><span class="opt-text">SASS is the actual machine code for a specific GPU generation</span></label><label class="opt" data-correct="1"><input type="checkbox" name="27-cuda-in-practice-q2"><span class="opt-text"><code>ptxas</code> turns PTX into SASS</span></label><label class="opt" data-correct="0"><input type="checkbox" name="27-cuda-in-practice-q2"><span class="opt-text">SASS for sm_75 runs on sm_90</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>PTX gives forward compatibility; SASS gives fast startup and exact control.</p></div></div>
+<h2 id="27-2-building-with-cmake"><a class="anchor" href="#27-2-building-with-cmake">#</a>27.2 Building with CMake</h2>
+<p>CMake treats CUDA as a first-class language:</p>
+<div class="code" data-lang="cmake" data-mode=""><div class="code-head"><span class="code-label">CMake</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="nb">cmake_minimum_required</span><span class="p">(</span><span class="s">VERSION</span><span class="w"> </span><span class="s">3.24</span><span class="p">)</span>
+</span><span class="ln"><span class="nb">project</span><span class="p">(</span><span class="s">nbody</span><span class="w"> </span><span class="s">LANGUAGES</span><span class="w"> </span><span class="s">CXX</span><span class="w"> </span><span class="s">CUDA</span><span class="p">)</span>
+</span><span class="ln">
+</span><span class="ln"><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_CUDA_STANDARD</span><span class="w"> </span><span class="s">17</span><span class="p">)</span>
+</span><span class="ln"><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_CUDA_ARCHITECTURES</span><span class="w"> </span><span class="s">75</span><span class="w"> </span><span class="s">80</span><span class="w"> </span><span class="s">90</span><span class="p">)</span><span class="w">        </span><span class="c"># SASS for each, PTX for the last ("90-virtual" for PTX only)</span>
+</span><span class="ln"><span class="nb">find_package</span><span class="p">(</span><span class="s">CUDAToolkit</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span><span class="w">            </span><span class="c"># imported targets CUDA::cudart, CUDA::cublas, ...</span>
+</span><span class="ln">
+</span><span class="ln"><span class="nb">add_library</span><span class="p">(</span><span class="s">physics</span><span class="w"> </span><span class="s">STATIC</span><span class="w"> </span><span class="s">forces.cu</span><span class="w"> </span><span class="s">integrate.cu</span><span class="p">)</span>
+</span><span class="ln"><span class="nb">set_target_properties</span><span class="p">(</span><span class="s">physics</span><span class="w"> </span><span class="s">PROPERTIES</span><span class="w"> </span><span class="s">CUDA_SEPARABLE_COMPILATION</span><span class="w"> </span><span class="s">ON</span><span class="p">)</span><span class="w">   </span><span class="c"># -rdc: device calls across files</span>
+</span><span class="ln"><span class="nb">target_compile_options</span><span class="p">(</span><span class="s">physics</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="o">$&lt;</span><span class="nv">$&lt;COMPILE_LANGUAGE:CUDA</span><span class="o">&gt;</span><span class="s">:--extended-lambda</span><span class="w"> </span><span class="s">-lineinfo&gt;</span><span class="p">)</span>
+</span><span class="ln">
+</span><span class="ln"><span class="nb">add_executable</span><span class="p">(</span><span class="s">nbody</span><span class="w"> </span><span class="s">main.cpp</span><span class="p">)</span>
+</span><span class="ln"><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">nbody</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">physics</span><span class="w"> </span><span class="s">CUDA::cublas</span><span class="p">)</span>
+</span><span class="ln">
+</span><span class="ln"><span class="nb">enable_testing</span><span class="p">()</span>
+</span><span class="ln"><span class="nb">add_executable</span><span class="p">(</span><span class="s">physics_tests</span><span class="w"> </span><span class="s">tests.cu</span><span class="p">)</span>
+</span><span class="ln"><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">physics_tests</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">physics</span><span class="p">)</span>
+</span><span class="ln"><span class="nb">add_test</span><span class="p">(</span><span class="s">NAME</span><span class="w"> </span><span class="s">physics_tests</span><span class="w"> </span><span class="s">COMMAND</span><span class="w"> </span><span class="s">physics_tests</span><span class="p">)</span>
+</span></code></pre><textarea class="raw" hidden>cmake_minimum_required(VERSION 3.24)
+project(nbody LANGUAGES CXX CUDA)
+
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_ARCHITECTURES 75 80 90)        # SASS for each, PTX for the last (&quot;90-virtual&quot; for PTX only)
+find_package(CUDAToolkit REQUIRED)            # imported targets CUDA::cudart, CUDA::cublas, ...
+
+add_library(physics STATIC forces.cu integrate.cu)
+set_target_properties(physics PROPERTIES CUDA_SEPARABLE_COMPILATION ON)   # -rdc: device calls across files
+target_compile_options(physics PRIVATE $&lt;$&lt;COMPILE_LANGUAGE:CUDA&gt;:--extended-lambda -lineinfo&gt;)
+
+add_executable(nbody main.cpp)
+target_link_libraries(nbody PRIVATE physics CUDA::cublas)
+
+enable_testing()
+add_executable(physics_tests tests.cu)
+target_link_libraries(physics_tests PRIVATE physics)
+add_test(NAME physics_tests COMMAND physics_tests)</textarea></div>
+<p>Keep host-only code in <code>.cpp</code> files compiled by the host compiler, and include CUDA headers only where needed: compile times stay down, and the host code can be built and tested without a GPU.</p>
+<h2 id="27-3-testing-gpu-code"><a class="anchor" href="#27-3-testing-gpu-code">#</a>27.3 Testing GPU code</h2>
+<p>GPU bugs are often silent: a race that only shows on another GPU, an off-by-one that reads padding, a missing synchronisation that works at today's clock speed. Defences:</p>
+<ul>
+<li><strong>CPU reference implementations</strong> for every kernel, in double precision where it helps, compared with a <strong>tolerance</strong> derived from the expected error (Module 23), never exact equality for floating point unless the operation order is identical.</li>
+<li><strong>Awkward sizes</strong>: 0, 1, one less and one more than the block size, primes, sizes that don't fill the last tile, sizes over 2³¹ elements for 64-bit indexing.</li>
+<li><strong>compute-sanitizer</strong> in CI: <code>memcheck</code> (out-of-bounds and misaligned accesses, leaks with <code>--leak-check full</code>), <code>racecheck</code> (shared-memory races), <code>synccheck</code> (illegal barriers), <code>initcheck</code> (reads of uninitialised device memory). Run the test suite under each; they're slow but catch what tests miss.</li>
+<li><strong>Determinism tests</strong>: run twice and compare bitwise where the algorithm should be deterministic.</li>
+<li><strong>Hardware variety</strong>: GPU CI runners (self-hosted or cloud) with at least two architectures, since warp-size assumptions, independent thread scheduling (Volta+) and memory-model subtleties differ.</li>
+</ul>
+<p>The emulator behind this course's exercises does something similar in spirit: it runs your kernels on the CPU with deterministic thread scheduling, so a test failure always reproduces.</p>
+<div class="quiz" data-qid="27-cuda-in-practice-q3" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which belong in a GPU kernel's test suite?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="27-cuda-in-practice-q3"><span class="opt-text">n = 0, n = 1 and n not a multiple of the block size</span></label><label class="opt" data-correct="1"><input type="checkbox" name="27-cuda-in-practice-q3"><span class="opt-text">Comparison with a CPU reference within a tolerance</span></label><label class="opt" data-correct="1"><input type="checkbox" name="27-cuda-in-practice-q3"><span class="opt-text">A run under <code>compute-sanitizer --tool racecheck</code></span></label><label class="opt" data-correct="0"><input type="checkbox" name="27-cuda-in-practice-q3"><span class="opt-text">Exact equality with the CPU result for floating-point reductions</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Reduction order differs, so results differ in the last bits.</p></div></div>
+<h2 id="27-4-structure-and-robustness"><a class="anchor" href="#27-4-structure-and-robustness">#</a>27.4 Structure and robustness</h2>
+<ul>
+<li><strong>Check every CUDA call</strong>, with file and line, and decide on one policy: return codes or exceptions. Check launches with <code>cudaGetLastError()</code> (configuration errors) and, in debug builds, synchronise to catch execution errors close to their source.</li>
+<li><strong>Own resources with RAII</strong>: device buffers, streams, events, graphs, cuBLAS handles, in classes whose destructors release them, which are <strong>move-only</strong> (copying a raw device pointer leads to double frees).</li>
+<li><strong>Pass streams explicitly</strong> to every function that launches work, so callers control concurrency.</li>
+<li><strong>Separate policy from mechanism</strong>: a kernel takes pointers and sizes; host wrappers choose launch configurations (from the occupancy API, not hard-coded numbers) and check arguments.</li>
+<li><strong>Keep device code in headers templated and small</strong>; put <code>__host__ __device__</code> utility functions where both sides can test them.</li>
+<li><strong>Document assumptions</strong> in code: alignment, contiguity, maximum sizes, which stream.</li>
+</ul>
+<div class="exercise" data-eid="27-cuda-in-practice-ex1"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">A move-only device buffer</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Complete the move constructor and move assignment of <code>DeviceBuffer</code>, which owns a <code>cudaMalloc</code> allocation and frees it in its destructor. After a move, the source must own nothing, so every allocation is freed <strong>exactly once</strong>.</p></div><textarea class="ex-starter" hidden>class DeviceBuffer {
+    float *p_ = nullptr;
+    size_t n_ = 0;
+public:
+    explicit DeviceBuffer(size_t n) : n_(n) { cudaMalloc(&amp;p_, n * sizeof(float)); }
+    ~DeviceBuffer() { if (p_) cudaFree(p_); }
+    DeviceBuffer(const DeviceBuffer &amp;) = delete;
+    DeviceBuffer &amp;operator=(const DeviceBuffer &amp;) = delete;
+    DeviceBuffer(DeviceBuffer &amp;&amp;o) noexcept : p_(o.p_), n_(o.n_) {}
+    DeviceBuffer &amp;operator=(DeviceBuffer &amp;&amp;o) noexcept {
+        p_ = o.p_;
+        n_ = o.n_;
+        return *this;
+    }
+    float *data() const { return p_; }
+    size_t size() const { return n_; }
+};</textarea><textarea class="ex-tests" hidden>#include &lt;utility&gt;
+int main() {
+    size_t free0, free1, total;
+    cudaMemGetInfo(&amp;free0, &amp;total);
+    {
+        DeviceBuffer a(1 &lt;&lt; 20);
+        DeviceBuffer b = std::move(a);               // move construction
+        CHECK_INT(a.data() == nullptr, 1);
+        CHECK_INT((int)b.size(), 1 &lt;&lt; 20);
+        DeviceBuffer c(1000);
+        c = std::move(b);                            // move assignment: c&#x27;s old buffer must be freed
+        CHECK_INT((int)c.size(), 1 &lt;&lt; 20);
+        CHECK_INT(b.data() == nullptr, 1);
+        c = std::move(c);                            // self-move must be harmless
+        CHECK_INT((int)c.size(), 1 &lt;&lt; 20);
+    }
+    CHECK_CUDA(cudaGetLastError());                  // a double free would report cudaErrorInvalidValue
+    cudaMemGetInfo(&amp;free1, &amp;total);
+    CHECK_INT(free1 == free0, 1);                    // and nothing leaked
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 7 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(a.data() == nullptr, 1);</code></li><li><code>CHECK_INT((int)b.size(), 1 &lt;&lt; 20);</code></li><li><code>CHECK_INT((int)c.size(), 1 &lt;&lt; 20);</code></li><li><code>CHECK_INT(b.data() == nullptr, 1);</code></li><li><code>CHECK_INT((int)c.size(), 1 &lt;&lt; 20);</code></li><li><code>CHECK_CUDA(cudaGetLastError());                  // a double free would report cudaErrorInvalidValue</code></li><li><code>CHECK_INT(free1 == free0, 1);                    // and nothing leaked</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">free0</span><span class="p">,</span><span class="w"> </span><span class="n">free1</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMemGetInfo</span><span class="p">(</span><span class="o">&amp;</span><span class="n">free0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">total</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">a</span><span class="p">);</span><span class="w">               </span><span class="c1">// move construction</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">((</span><span class="kt">int</span><span class="p">)</span><span class="n">b</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="n">c</span><span class="p">(</span><span class="mi">1000</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">b</span><span class="p">);</span><span class="w">                            </span><span class="c1">// move assignment: c's old buffer must be freed</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">((</span><span class="kt">int</span><span class="p">)</span><span class="n">c</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">                            </span><span class="c1">// self-move must be harmless</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK_INT</span><span class="p">((</span><span class="kt">int</span><span class="p">)</span><span class="n">c</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaGetLastError</span><span class="p">());</span><span class="w">                  </span><span class="c1">// a double free would report cudaErrorInvalidValue</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMemGetInfo</span><span class="p">(</span><span class="o">&amp;</span><span class="n">free1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">total</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">free1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">free0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">                    </span><span class="c1">// and nothing leaked</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;utility&gt;
+int main() {
+    size_t free0, free1, total;
+    cudaMemGetInfo(&amp;free0, &amp;total);
+    {
+        DeviceBuffer a(1 &lt;&lt; 20);
+        DeviceBuffer b = std::move(a);               // move construction
+        CHECK_INT(a.data() == nullptr, 1);
+        CHECK_INT((int)b.size(), 1 &lt;&lt; 20);
+        DeviceBuffer c(1000);
+        c = std::move(b);                            // move assignment: c&#x27;s old buffer must be freed
+        CHECK_INT((int)c.size(), 1 &lt;&lt; 20);
+        CHECK_INT(b.data() == nullptr, 1);
+        c = std::move(c);                            // self-move must be harmless
+        CHECK_INT((int)c.size(), 1 &lt;&lt; 20);
+    }
+    CHECK_CUDA(cudaGetLastError());                  // a double free would report cudaErrorInvalidValue
+    cudaMemGetInfo(&amp;free1, &amp;total);
+    CHECK_INT(free1 == free0, 1);                    // and nothing leaked
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="k">class</span><span class="w"> </span><span class="nc">DeviceBuffer</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">p_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="k">public</span><span class="o">:</span>
+</span><span class="ln"><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">n_</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">p_</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="o">~</span><span class="n">DeviceBuffer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p_</span><span class="p">)</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">p_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">p_</span><span class="p">(</span><span class="n">o</span><span class="p">.</span><span class="n">p_</span><span class="p">),</span><span class="w"> </span><span class="n">n_</span><span class="p">(</span><span class="n">o</span><span class="p">.</span><span class="n">n_</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">p_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">n_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p_</span><span class="p">)</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">p_</span><span class="p">);</span>
+</span><span class="ln"><span class="w">            </span><span class="n">p_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">p_</span><span class="p">;</span><span class="w"> </span><span class="n">n_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">n_</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="n">o</span><span class="p">.</span><span class="n">p_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">n_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">p_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">n_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="p">};</span>
+</span></code></pre><textarea class="raw" hidden>class DeviceBuffer {
+    float *p_ = nullptr;
+    size_t n_ = 0;
+public:
+    explicit DeviceBuffer(size_t n) : n_(n) { cudaMalloc(&amp;p_, n * sizeof(float)); }
+    ~DeviceBuffer() { if (p_) cudaFree(p_); }
+    DeviceBuffer(const DeviceBuffer &amp;) = delete;
+    DeviceBuffer &amp;operator=(const DeviceBuffer &amp;) = delete;
+    DeviceBuffer(DeviceBuffer &amp;&amp;o) noexcept : p_(o.p_), n_(o.n_) { o.p_ = nullptr; o.n_ = 0; }
+    DeviceBuffer &amp;operator=(DeviceBuffer &amp;&amp;o) noexcept {
+        if (this != &amp;o) {
+            if (p_) cudaFree(p_);
+            p_ = o.p_; n_ = o.n_;
+            o.p_ = nullptr; o.n_ = 0;
+        }
+        return *this;
+    }
+    float *data() const { return p_; }
+    size_t size() const { return n_; }
+};</textarea></div><ul>
+<li><strong>L2–L3</strong> The owned allocation and its length.</li>
+<li><strong>L5–L6</strong> Acquire in the constructor, release in the destructor.</li>
+<li><strong>L7–L8</strong> Copying is forbidden: two objects owning one pointer would both free it.</li>
+<li><strong>L9</strong> The move constructor takes the pointer <strong>and empties the source</strong>. The starter copied the pointer but left it in the source, so both destructors freed it (a double free, reported as <code>cudaErrorInvalidValue</code>).</li>
+<li><strong>L10–L17</strong> Move assignment: ignore self-assignment, free what this object already owns (the starter leaked it), take the other object's allocation and empty it.</li>
+</ul></div></details></div>
+<div class="exercise" data-eid="27-cuda-in-practice-ex2"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Launch configuration for any size</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>int grid_size(size_t n, int block, int max_blocks)</code> returning the number of blocks to launch a grid-stride kernel over n elements: enough to cover n (rounding up), but no more than <code>max_blocks</code>, and <strong>at least 1</strong> (a zero-block launch is an error, while a grid-stride kernel with n = 0 simply does nothing).</p></div><textarea class="ex-starter" hidden>int grid_size(size_t n, int block, int max_blocks) {
+    int g = (int)(n / block);
+    return g &lt; max_blocks ? g : max_blocks;
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    CHECK_INT(grid_size(0, 256, 160), 1);
+    CHECK_INT(grid_size(1, 256, 160), 1);
+    CHECK_INT(grid_size(256, 256, 160), 1);
+    CHECK_INT(grid_size(257, 256, 160), 2);
+    CHECK_INT(grid_size(1000000, 256, 160), 160);
+    CHECK_INT(grid_size(10000000000ull, 256, 160), 160);       // more than 2^32 elements
+    CHECK_INT(grid_size(40000, 256, 1 &lt;&lt; 30), 157);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 7 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(grid_size(0, 256, 160), 1);</code></li><li><code>CHECK_INT(grid_size(1, 256, 160), 1);</code></li><li><code>CHECK_INT(grid_size(256, 256, 160), 1);</code></li><li><code>CHECK_INT(grid_size(257, 256, 160), 2);</code></li><li><code>CHECK_INT(grid_size(1000000, 256, 160), 160);</code></li><li><code>CHECK_INT(grid_size(10000000000ull, 256, 160), 160);       // more than 2^32 elements</code></li><li><code>CHECK_INT(grid_size(40000, 256, 1 &lt;&lt; 30), 157);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">160</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">160</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">160</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">257</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">160</span><span class="p">),</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">1000000</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">160</span><span class="p">),</span><span class="w"> </span><span class="mi">160</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">10000000000ull</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">160</span><span class="p">),</span><span class="w"> </span><span class="mi">160</span><span class="p">);</span><span class="w">       </span><span class="c1">// more than 2^32 elements</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">grid_size</span><span class="p">(</span><span class="mi">40000</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">30</span><span class="p">),</span><span class="w"> </span><span class="mi">157</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    CHECK_INT(grid_size(0, 256, 160), 1);
+    CHECK_INT(grid_size(1, 256, 160), 1);
+    CHECK_INT(grid_size(256, 256, 160), 1);
+    CHECK_INT(grid_size(257, 256, 160), 2);
+    CHECK_INT(grid_size(1000000, 256, 160), 160);
+    CHECK_INT(grid_size(10000000000ull, 256, 160), 160);       // more than 2^32 elements
+    CHECK_INT(grid_size(40000, 256, 1 &lt;&lt; 30), 157);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">grid_size</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_blocks</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">block</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">max_blocks</span><span class="p">)</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max_blocks</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">g</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int grid_size(size_t n, int block, int max_blocks) {
+    size_t g = (n + block - 1) / block;
+    if (g &gt; (size_t)max_blocks) g = max_blocks;
+    return g &lt; 1 ? 1 : (int)g;
+}</textarea></div><ul>
+<li><strong>L2</strong> Round up in <code>size_t</code>, so huge n doesn't overflow an <code>int</code>. The starter rounded down (n = 257 got one block, so with a non-grid-stride kernel the last element would be skipped; n &lt; 256 got zero blocks, an invalid launch) and converted 10¹⁰/256 to <code>int</code> before capping.</li>
+<li><strong>L3</strong> Cap at the number of blocks that can usefully be resident (typically SMs × blocks per SM from the occupancy API); a grid-stride loop covers the rest.</li>
+<li><strong>L4</strong> Never return 0.</li>
+</ul></div></details></div>
+<div class="exercise" data-eid="27-cuda-in-practice-ex3"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Catching both kinds of launch error</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>cudaError_t launch_checked(float *x, int n, int block)</code> that launches <code>fill&lt;&lt;&lt;(n + block - 1) / block, block&gt;&gt;&gt;(x, n)</code> and returns the <strong>first</strong> error, whether it's a launch error (such as an invalid configuration, reported by <code>cudaGetLastError</code>) or an error during execution (reported when synchronising), or <code>cudaSuccess</code>.</p></div><textarea class="ex-starter" hidden>__global__ void fill(float *x, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) x[i] = 1.0f;
+}
+
+cudaError_t launch_checked(float *x, int n, int block) {
+    fill&lt;&lt;&lt;(n + block - 1) / block, block&gt;&gt;&gt;(x, n);
+    return cudaDeviceSynchronize();
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    float *x;
+    cudaMallocManaged(&amp;x, 1000 * sizeof(float));
+    CHECK_INT(launch_checked(x, 1000, 256), cudaSuccess);
+    CHECK_DBL(x[999], 1.0, 0);
+    CHECK_INT(launch_checked(x, 1000, 2048), cudaErrorInvalidConfiguration);   // too many threads per block
+    CHECK_INT(cudaGetLastError(), cudaSuccess);                                // and the error was consumed
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 4 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(launch_checked(x, 1000, 256), cudaSuccess);</code></li><li><code>CHECK_DBL(x[999], 1.0, 0);</code></li><li><code>CHECK_INT(launch_checked(x, 1000, 2048), cudaErrorInvalidConfiguration);   // too many threads per block</code></li><li><code>CHECK_INT(cudaGetLastError(), cudaSuccess);                                // and the error was consumed</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">1000</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">launch_checked</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="n">cudaSuccess</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">999</span><span class="p">],</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">launch_checked</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="mi">2048</span><span class="p">),</span><span class="w"> </span><span class="n">cudaErrorInvalidConfiguration</span><span class="p">);</span><span class="w">   </span><span class="c1">// too many threads per block</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">cudaGetLastError</span><span class="p">(),</span><span class="w"> </span><span class="n">cudaSuccess</span><span class="p">);</span><span class="w">                                </span><span class="c1">// and the error was consumed</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    float *x;
+    cudaMallocManaged(&amp;x, 1000 * sizeof(float));
+    CHECK_INT(launch_checked(x, 1000, 256), cudaSuccess);
+    CHECK_DBL(x[999], 1.0, 0);
+    CHECK_INT(launch_checked(x, 1000, 2048), cudaErrorInvalidConfiguration);   // too many threads per block
+    CHECK_INT(cudaGetLastError(), cudaSuccess);                                // and the error was consumed
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">fill</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0f</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="n">cudaError_t</span><span class="w"> </span><span class="n">launch_checked</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">fill</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="n">block</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaError_t</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cudaGetLastError</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">cudaSuccess</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">e</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void fill(float *x, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) x[i] = 1.0f;
+}
+
+cudaError_t launch_checked(float *x, int n, int block) {
+    fill&lt;&lt;&lt;(n + block - 1) / block, block&gt;&gt;&gt;(x, n);
+    cudaError_t e = cudaGetLastError();
+    if (e != cudaSuccess) return e;
+    return cudaDeviceSynchronize();
+}</textarea></div><ul>
+<li><strong>L1–L4</strong> A trivial kernel.</li>
+<li><strong>L7</strong> The launch itself returns nothing.</li>
+<li><strong>L8–L9</strong> Configuration errors (too many threads, too much shared memory, zero blocks) are detected at launch and reported by <code>cudaGetLastError()</code>, which also clears them. They are <strong>not</strong> returned by <code>cudaDeviceSynchronize()</code>, since the kernel never ran: the starter returned success for a launch with 2048 threads per block, and the error stayed pending to confuse some later, unrelated check.</li>
+<li><strong>L10</strong> Errors during execution (illegal addresses, assertions) appear when synchronising.</li>
+</ul></div></details></div>
+<h2 id="27-5-portability"><a class="anchor" href="#27-5-portability">#</a>27.5 Portability</h2>
+<p>CUDA runs only on NVIDIA GPUs. Options for other hardware:</p>
+<ul>
+<li><strong>HIP</strong> (AMD ROCm): a near one-to-one copy of the CUDA runtime API (<code>hipMalloc</code>, <code>hipLaunchKernelGGL</code> or <code>&lt;&lt;&lt;&gt;&gt;&gt;</code>, <code>__syncthreads</code>, <code>__shfl_down</code>). <code>hipify-perl</code>/<code>hipify-clang</code> translate CUDA source mechanically, and HIP code can also compile back to CUDA. Watch for <strong>warp size</strong>: AMD wavefronts are 64 lanes on most data-centre GPUs, so code that hard-codes 32 (shuffles with <code>0xffffffff</code> masks, warp-level reductions) needs <code>warpSize</code> and 64-bit masks. Libraries map to rocBLAS/hipBLAS, rocFFT, rocPRIM/hipCUB, rocThrust.</li>
+<li><strong>SYCL</strong> (Intel oneAPI, AdaptiveCpp): standard C++ with queues and kernels as lambdas; runs on Intel, NVIDIA and AMD GPUs.</li>
+<li><strong>Kokkos</strong>, <strong>RAJA</strong>: C++ performance-portability layers used by many national-laboratory codes, with CUDA, HIP, SYCL and OpenMP back ends.</li>
+<li><strong>OpenMP target offload</strong> and <strong>OpenACC</strong>: directives on loops (<code>#pragma omp target teams distribute parallel for</code>), the lowest-effort route for existing Fortran and C++ codes.</li>
+<li><strong>Standard parallelism</strong>: <code>std::transform(std::execution::par_unseq, ...)</code> compiled with <code>nvc++ -stdpar</code> offloads standard algorithms to the GPU, and Fortran's <code>do concurrent</code> likewise.</li>
+</ul>
+<p>Everything in this course (memory hierarchy, coalescing, occupancy, latency hiding, the parallel algorithms) transfers unchanged; only the syntax differs.</p>
+<div class="quiz" data-qid="27-cuda-in-practice-q4" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>What is the most common source of bugs when porting CUDA warp-level code to AMD GPUs with HIP?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="27-cuda-in-practice-q4"><span class="opt-text">HIP has no shared memory</span></label><label class="opt" data-correct="1"><input type="radio" name="27-cuda-in-practice-q4"><span class="opt-text">Assuming 32 threads per warp: AMD data-centre GPUs use 64-wide wavefronts, so hard-coded masks, shuffle loops and lane arithmetic break</span></label><label class="opt" data-correct="0"><input type="radio" name="27-cuda-in-practice-q4"><span class="opt-text">HIP doesn't support atomics</span></label><label class="opt" data-correct="0"><input type="radio" name="27-cuda-in-practice-q4"><span class="opt-text">HIP kernels can't use templates</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Use <code>warpSize</code> and avoid hard-coded 32-bit lane masks.</p></div></div>
+<h2 id="27-6-where-to-go-next"><a class="anchor" href="#27-6-where-to-go-next">#</a>27.6 Where to go next</h2>
+<ul>
+<li>The <strong>CUDA C++ Programming Guide</strong> and <strong>Best Practices Guide</strong> (docs.nvidia.com/cuda), the <strong>PTX ISA</strong> reference, and the <strong>Nsight Compute</strong> kernel profiling guide.</li>
+<li><strong>CUTLASS</strong> and <strong>CCCL</strong> (Thrust, CUB, libcu++) source code: the best-engineered CUDA C++ there is.</li>
+<li>NVIDIA GTC talks on new architecture features (asynchronous copies, TMA, clusters, FP8).</li>
+<li><em>Programming Massively Parallel Processors</em> (Hwu, Kirk, El Hajj) for algorithms in more depth.</li>
+<li>Reading the kernels of projects you use (PyTorch, llama.cpp, GROMACS, LAMMPS) and profiling them on your own GPU.</li>
+</ul>
+<h2 id="module-project-a-small-production-toolkit"><a class="anchor" href="#module-project-a-small-production-toolkit">#</a>Module project: a small production toolkit</h2>
+<p><strong>Goal.</strong> Package the habits of this module into one program that runs on the T4:</p>
+<ul>
+<li>a <code>CUDA_CHECK</code> macro turning any failed CUDA call into an exception carrying the file, line, call and error text, and a <code>LAUNCH_CHECK</code> for kernel launches;</li>
+<li>a move-only <code>DeviceBuffer&lt;T&gt;</code> that can't leak or double-free, with upload and download;</li>
+<li>a grid-size helper using the occupancy API;</li>
+<li>a minimal self-registering test framework, with tests for awkward sizes (including 0), accuracy of a reduction, absence of leaks, and error reporting;</li>
+<li>a startup report of device, driver and runtime versions and the compiled kernel's attributes.</li>
+</ul>
+<p>It's a GPU program: open it in the playground and press Run.</p>
+<details class="answer"><summary>Full solution with line-by-line explanation</summary><div class="answer-body"><div class="code runnable" data-lang="cuda" data-mode="gpu"><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="c1">// ---------- error handling: every CUDA call checked, failures become exceptions with location ----------</span>
+</span><span class="ln"><span class="k">struct</span><span class="w"> </span><span class="nc">CudaError</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span class="ln"><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">cudaError_t</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">what</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">file</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">line</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">cudaSuccess</span><span class="p">)</span>
+</span><span class="ln"><span class="w">        </span><span class="k">throw</span><span class="w"> </span><span class="n">CudaError</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="n">file</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">":"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">": "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">what</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">": "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">cudaGetErrorString</span><span class="p">(</span><span class="n">e</span><span class="p">));</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln"><span class="cp">#define CUDA_CHECK(x) check((x), #x, __FILE__, __LINE__)</span>
+</span><span class="ln"><span class="cp">#define LAUNCH_CHECK() do { CUDA_CHECK(cudaGetLastError()); CUDA_CHECK(cudaDeviceSynchronize()); } while (0)</span>
+</span><span class="ln">
+</span><span class="ln"><span class="c1">// ---------- RAII device memory: no leaks, no double frees, move-only ----------</span>
+</span><span class="ln"><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span>
+</span><span class="ln"><span class="k">class</span><span class="w"> </span><span class="nc">DeviceBuffer</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">T</span><span class="w"> </span><span class="o">*</span><span class="n">p_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="k">public</span><span class="o">:</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">n_</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">p_</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">T</span><span class="p">)));</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="n">h</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="n">h</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">upload</span><span class="p">(</span><span class="n">h</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="o">~</span><span class="n">DeviceBuffer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p_</span><span class="p">)</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">p_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="p">(</span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">p_</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">exchange</span><span class="p">(</span><span class="n">o</span><span class="p">.</span><span class="n">p_</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)),</span><span class="w"> </span><span class="n">n_</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">exchange</span><span class="p">(</span><span class="n">o</span><span class="p">.</span><span class="n">n_</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span><span class="w"> </span><span class="p">{}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">DeviceBuffer</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p_</span><span class="p">)</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">p_</span><span class="p">);</span><span class="w"> </span><span class="n">p_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exchange</span><span class="p">(</span><span class="n">o</span><span class="p">.</span><span class="n">p_</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span><span class="w"> </span><span class="n">n_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exchange</span><span class="p">(</span><span class="n">o</span><span class="p">.</span><span class="n">n_</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">T</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">p_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">n_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">upload</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="n">h</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaMemcpy</span><span class="p">(</span><span class="n">p_</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">n_</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">T</span><span class="p">),</span><span class="w"> </span><span class="n">cudaMemcpyHostToDevice</span><span class="p">));</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">download</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">h</span><span class="p">(</span><span class="n">n_</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n_</span><span class="p">)</span><span class="w"> </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaMemcpy</span><span class="p">(</span><span class="n">h</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">p_</span><span class="p">,</span><span class="w"> </span><span class="n">n_</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">T</span><span class="p">),</span><span class="w"> </span><span class="n">cudaMemcpyDeviceToHost</span><span class="p">));</span>
+</span><span class="ln"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">h</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="p">};</span>
+</span><span class="ln">
+</span><span class="ln"><span class="c1">// ---------- kernels with explicit edge-case handling ----------</span>
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">saxpy</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="nb">gridDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span>
+</span><span class="ln"><span class="w">        </span><span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">sum_kernel</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">__shared__</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="mi">256</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="nb">gridDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="w">    </span><span class="n">s</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">128</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">k</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">atomicAdd</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">]);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">grid_for</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">dev</span><span class="p">,</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="n">per_sm</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaGetDevice</span><span class="p">(</span><span class="o">&amp;</span><span class="n">dev</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaDeviceGetAttribute</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="n">cudaDevAttrMultiProcessorCount</span><span class="p">,</span><span class="w"> </span><span class="n">dev</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaOccupancyMaxActiveBlocksPerMultiprocessor</span><span class="p">(</span><span class="o">&amp;</span><span class="n">per_sm</span><span class="p">,</span><span class="w"> </span><span class="n">saxpy</span><span class="p">,</span><span class="w"> </span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">needed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">block</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">needed</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">sms</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">per_sm</span><span class="p">));</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">double</span><span class="w"> </span><span class="n">gpu_sum</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DeviceBuffer</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">DeviceBuffer</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">acc</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaMemset</span><span class="p">(</span><span class="n">acc</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">double</span><span class="p">)));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">sum_kernel</span><span class="o">&lt;&lt;&lt;</span><span class="n">grid_for</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">acc</span><span class="p">.</span><span class="n">data</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">LAUNCH_CHECK</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">acc</span><span class="p">.</span><span class="n">download</span><span class="p">()[</span><span class="mi">0</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="c1">// ---------- a tiny test framework ----------</span>
+</span><span class="ln"><span class="k">struct</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">name</span><span class="p">;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="n">body</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span class="ln"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Test</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="n">registry</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Test</span><span class="o">&gt;</span><span class="w"> </span><span class="n">r</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">r</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="k">struct</span><span class="w"> </span><span class="nc">Register</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Register</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">registry</span><span class="p">().</span><span class="n">push_back</span><span class="p">({</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">});</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+</span><span class="ln"><span class="cp">#define TEST(name) void name(); Register reg_##name(#name, name); void name()</span>
+</span><span class="ln"><span class="cp">#define EXPECT(cond) do { if (!(cond)) throw std::runtime_error(std::string("expectation failed: ") + #cond); } while (0)</span>
+</span><span class="ln">
+</span><span class="ln"><span class="n">TEST</span><span class="p">(</span><span class="n">saxpy_matches_cpu_for_awkward_sizes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="mi">0ul</span><span class="p">,</span><span class="w"> </span><span class="mi">1ul</span><span class="p">,</span><span class="w"> </span><span class="mi">255ul</span><span class="p">,</span><span class="w"> </span><span class="mi">256ul</span><span class="p">,</span><span class="w"> </span><span class="mi">257ul</span><span class="p">,</span><span class="w"> </span><span class="mi">1000003ul</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hx</span><span class="p">(</span><span class="n">n</span><span class="p">),</span><span class="w"> </span><span class="n">hy</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">hx</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">float</span><span class="p">)(</span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">13</span><span class="p">);</span><span class="w"> </span><span class="n">hy</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">float</span><span class="p">)(</span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">DeviceBuffer</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">hx</span><span class="p">),</span><span class="w"> </span><span class="n">y</span><span class="p">(</span><span class="n">hy</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">saxpy</span><span class="o">&lt;&lt;&lt;</span><span class="n">grid_for</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0f</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">y</span><span class="p">.</span><span class="n">data</span><span class="p">());</span>
+</span><span class="ln"><span class="w">        </span><span class="n">LAUNCH_CHECK</span><span class="p">();</span>
+</span><span class="ln"><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="p">.</span><span class="n">download</span><span class="p">();</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">EXPECT</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">2.0f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">hx</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">hy</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="n">TEST</span><span class="p">(</span><span class="n">sum_is_accurate</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">24</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">h</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">h</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0.1f</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0.3f</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">expect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">((</span><span class="kt">double</span><span class="p">)</span><span class="mf">0.1f</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="mf">0.3f</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">EXPECT</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">gpu_sum</span><span class="p">(</span><span class="n">DeviceBuffer</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="p">(</span><span class="n">h</span><span class="p">))</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">expect</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">expect</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="n">TEST</span><span class="p">(</span><span class="n">buffers_do_not_leak</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">free0</span><span class="p">,</span><span class="w"> </span><span class="n">free1</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaMemGetInfo</span><span class="p">(</span><span class="o">&amp;</span><span class="n">free0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">total</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">DeviceBuffer</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">DeviceBuffer</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">a</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">EXPECT</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="p">(</span><span class="mi">1u</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaMemGetInfo</span><span class="p">(</span><span class="o">&amp;</span><span class="n">free1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">total</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">EXPECT</span><span class="p">(</span><span class="n">free1</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">free0</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="n">TEST</span><span class="p">(</span><span class="n">errors_are_reported</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">caught</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">saxpy</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2048</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0f</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span><span class="w">       </span><span class="c1">// too many threads per block</span>
+</span><span class="ln"><span class="w">        </span><span class="n">LAUNCH_CHECK</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CudaError</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">caught</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">()).</span><span class="n">find</span><span class="p">(</span><span class="s">"invalid configuration"</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">::</span><span class="n">npos</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">EXPECT</span><span class="p">(</span><span class="n">caught</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">drv</span><span class="p">,</span><span class="w"> </span><span class="n">rt</span><span class="p">,</span><span class="w"> </span><span class="n">dev</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceProp</span><span class="w"> </span><span class="n">prop</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFuncAttributes</span><span class="w"> </span><span class="n">fa</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaDriverGetVersion</span><span class="p">(</span><span class="o">&amp;</span><span class="n">drv</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaRuntimeGetVersion</span><span class="p">(</span><span class="o">&amp;</span><span class="n">rt</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaGetDevice</span><span class="p">(</span><span class="o">&amp;</span><span class="n">dev</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaGetDeviceProperties</span><span class="p">(</span><span class="o">&amp;</span><span class="n">prop</span><span class="p">,</span><span class="w"> </span><span class="n">dev</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CUDA_CHECK</span><span class="p">(</span><span class="n">cudaFuncGetAttributes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">fa</span><span class="p">,</span><span class="w"> </span><span class="n">saxpy</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s (sm_%d%d), driver %d.%d, runtime %d.%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">prop</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">prop</span><span class="p">.</span><span class="n">major</span><span class="p">,</span><span class="w"> </span><span class="n">prop</span><span class="p">.</span><span class="n">minor</span><span class="p">,</span><span class="w"> </span><span class="n">drv</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span>
+</span><span class="ln"><span class="w">           </span><span class="n">drv</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">1000</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="n">rt</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="n">rt</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">1000</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"saxpy: %d registers, binary sm_%d, PTX %d, grid for 1M elements: %d blocks</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">fa</span><span class="p">.</span><span class="n">numRegs</span><span class="p">,</span>
+</span><span class="ln"><span class="w">           </span><span class="n">fa</span><span class="p">.</span><span class="n">binaryVersion</span><span class="p">,</span><span class="w"> </span><span class="n">fa</span><span class="p">.</span><span class="n">ptxVersion</span><span class="p">,</span><span class="w"> </span><span class="n">grid_for</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">registry</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="n">t</span><span class="p">.</span><span class="n">body</span><span class="p">();</span>
+</span><span class="ln"><span class="w">            </span><span class="n">printf</span><span class="p">(</span><span class="s">"[ PASS ] %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">name</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="n">printf</span><span class="p">(</span><span class="s">"[ FAIL ] %s: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span>
+</span><span class="ln"><span class="w">            </span><span class="n">failed</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d/%zu tests passed</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">registry</span><span class="p">().</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">failed</span><span class="p">,</span><span class="w"> </span><span class="n">registry</span><span class="p">().</span><span class="n">size</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+#include &lt;cmath&gt;
+#include &lt;vector&gt;
+#include &lt;string&gt;
+#include &lt;stdexcept&gt;
+#include &lt;functional&gt;
+#include &lt;utility&gt;
+
+// ---------- error handling: every CUDA call checked, failures become exceptions with location ----------
+struct CudaError : std::runtime_error { using std::runtime_error::runtime_error; };
+inline void check(cudaError_t e, const char *what, const char *file, int line) {
+    if (e != cudaSuccess)
+        throw CudaError(std::string(file) + &quot;:&quot; + std::to_string(line) + &quot;: &quot; + what + &quot;: &quot; + cudaGetErrorString(e));
+}
+#define CUDA_CHECK(x) check((x), #x, __FILE__, __LINE__)
+#define LAUNCH_CHECK() do { CUDA_CHECK(cudaGetLastError()); CUDA_CHECK(cudaDeviceSynchronize()); } while (0)
+
+// ---------- RAII device memory: no leaks, no double frees, move-only ----------
+template &lt;typename T&gt;
+class DeviceBuffer {
+    T *p_ = nullptr;
+    size_t n_ = 0;
+public:
+    DeviceBuffer() = default;
+    explicit DeviceBuffer(size_t n) : n_(n) { if (n) CUDA_CHECK(cudaMalloc(&amp;p_, n * sizeof(T))); }
+    DeviceBuffer(const std::vector&lt;T&gt; &amp;h) : DeviceBuffer(h.size()) { upload(h); }
+    ~DeviceBuffer() { if (p_) cudaFree(p_); }
+    DeviceBuffer(const DeviceBuffer &amp;) = delete;
+    DeviceBuffer &amp;operator=(const DeviceBuffer &amp;) = delete;
+    DeviceBuffer(DeviceBuffer &amp;&amp;o) noexcept : p_(std::exchange(o.p_, nullptr)), n_(std::exchange(o.n_, 0)) {}
+    DeviceBuffer &amp;operator=(DeviceBuffer &amp;&amp;o) noexcept {
+        if (this != &amp;o) { if (p_) cudaFree(p_); p_ = std::exchange(o.p_, nullptr); n_ = std::exchange(o.n_, 0); }
+        return *this;
+    }
+    T *data() const { return p_; }
+    size_t size() const { return n_; }
+    void upload(const std::vector&lt;T&gt; &amp;h) { CUDA_CHECK(cudaMemcpy(p_, h.data(), n_ * sizeof(T), cudaMemcpyHostToDevice)); }
+    std::vector&lt;T&gt; download() const {
+        std::vector&lt;T&gt; h(n_);
+        if (n_) CUDA_CHECK(cudaMemcpy(h.data(), p_, n_ * sizeof(T), cudaMemcpyDeviceToHost));
+        return h;
+    }
+};
+
+// ---------- kernels with explicit edge-case handling ----------
+__global__ void saxpy(size_t n, float a, const float *x, float *y) {
+    for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i &lt; n; i += (size_t)gridDim.x * blockDim.x)
+        y[i] = a * x[i] + y[i];
+}
+
+__global__ void sum_kernel(const float *x, size_t n, double *out) {
+    __shared__ double s[256];
+    double v = 0;
+    for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i &lt; n; i += (size_t)gridDim.x * blockDim.x) v += x[i];
+    s[threadIdx.x] = v;
+    __syncthreads();
+    for (int k = 128; k &gt; 0; k /= 2) {
+        if (threadIdx.x &lt; k) s[threadIdx.x] += s[threadIdx.x + k];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) atomicAdd(out, s[0]);
+}
+
+int grid_for(size_t n, int block) {
+    int dev, sms, per_sm;
+    CUDA_CHECK(cudaGetDevice(&amp;dev));
+    CUDA_CHECK(cudaDeviceGetAttribute(&amp;sms, cudaDevAttrMultiProcessorCount, dev));
+    CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&amp;per_sm, saxpy, block, 0));
+    size_t needed = (n + block - 1) / block;
+    return (int)std::max&lt;size_t&gt;(1, std::min&lt;size_t&gt;(needed, (size_t)sms * per_sm));
+}
+
+double gpu_sum(const DeviceBuffer&lt;float&gt; &amp;x) {
+    DeviceBuffer&lt;double&gt; acc(1);
+    CUDA_CHECK(cudaMemset(acc.data(), 0, sizeof(double)));
+    sum_kernel&lt;&lt;&lt;grid_for(x.size(), 256), 256&gt;&gt;&gt;(x.data(), x.size(), acc.data());
+    LAUNCH_CHECK();
+    return acc.download()[0];
+}
+
+// ---------- a tiny test framework ----------
+struct Test { const char *name; std::function&lt;void()&gt; body; };
+std::vector&lt;Test&gt; &amp;registry() { static std::vector&lt;Test&gt; r; return r; }
+struct Register { Register(const char *n, std::function&lt;void()&gt; f) { registry().push_back({n, f}); } };
+#define TEST(name) void name(); Register reg_##name(#name, name); void name()
+#define EXPECT(cond) do { if (!(cond)) throw std::runtime_error(std::string(&quot;expectation failed: &quot;) + #cond); } while (0)
+
+TEST(saxpy_matches_cpu_for_awkward_sizes) {
+    for (size_t n : {0ul, 1ul, 255ul, 256ul, 257ul, 1000003ul}) {
+        std::vector&lt;float&gt; hx(n), hy(n);
+        for (size_t i = 0; i &lt; n; i++) { hx[i] = (float)(i % 13); hy[i] = (float)(i % 7); }
+        DeviceBuffer&lt;float&gt; x(hx), y(hy);
+        saxpy&lt;&lt;&lt;grid_for(n, 256), 256&gt;&gt;&gt;(n, 2.0f, x.data(), y.data());
+        LAUNCH_CHECK();
+        auto out = y.download();
+        for (size_t i = 0; i &lt; n; i++) EXPECT(out[i] == 2.0f * hx[i] + hy[i]);
+    }
+}
+
+TEST(sum_is_accurate) {
+    const size_t n = 1 &lt;&lt; 24;
+    std::vector&lt;float&gt; h(n);
+    for (size_t i = 0; i &lt; n; i++) h[i] = (i % 2) ? 0.1f : 0.3f;
+    double expect = (n / 2) * ((double)0.1f + (double)0.3f);
+    EXPECT(std::fabs(gpu_sum(DeviceBuffer&lt;float&gt;(h)) - expect) &lt; 1e-6 * expect);
+}
+
+TEST(buffers_do_not_leak) {
+    size_t free0, free1, total;
+    CUDA_CHECK(cudaMemGetInfo(&amp;free0, &amp;total));
+    for (int k = 0; k &lt; 100; k++) {
+        DeviceBuffer&lt;float&gt; a(1 &lt;&lt; 20);
+        DeviceBuffer&lt;float&gt; b = std::move(a);
+        EXPECT(a.data() == nullptr &amp;&amp; b.size() == (1u &lt;&lt; 20));
+    }
+    CUDA_CHECK(cudaMemGetInfo(&amp;free1, &amp;total));
+    EXPECT(free1 &gt;= free0);
+}
+
+TEST(errors_are_reported) {
+    bool caught = false;
+    try {
+        saxpy&lt;&lt;&lt;1, 2048&gt;&gt;&gt;(0, 1.0f, nullptr, nullptr);       // too many threads per block
+        LAUNCH_CHECK();
+    } catch (const CudaError &amp;e) {
+        caught = std::string(e.what()).find(&quot;invalid configuration&quot;) != std::string::npos;
+    }
+    EXPECT(caught);
+}
+
+int main() {
+    int drv, rt, dev;
+    cudaDeviceProp prop;
+    cudaFuncAttributes fa;
+    CUDA_CHECK(cudaDriverGetVersion(&amp;drv));
+    CUDA_CHECK(cudaRuntimeGetVersion(&amp;rt));
+    CUDA_CHECK(cudaGetDevice(&amp;dev));
+    CUDA_CHECK(cudaGetDeviceProperties(&amp;prop, dev));
+    CUDA_CHECK(cudaFuncGetAttributes(&amp;fa, saxpy));
+    printf(&quot;%s (sm_%d%d), driver %d.%d, runtime %d.%d\n&quot;, prop.name, prop.major, prop.minor, drv / 1000,
+           drv % 1000 / 10, rt / 1000, rt % 1000 / 10);
+    printf(&quot;saxpy: %d registers, binary sm_%d, PTX %d, grid for 1M elements: %d blocks\n&quot;, fa.numRegs,
+           fa.binaryVersion, fa.ptxVersion, grid_for(1 &lt;&lt; 20, 256));
+    int failed = 0;
+    for (auto &amp;t : registry()) {
+        try {
+            t.body();
+            printf(&quot;[ PASS ] %s\n&quot;, t.name);
+        } catch (const std::exception &amp;e) {
+            printf(&quot;[ FAIL ] %s: %s\n&quot;, t.name, e.what());
+            failed++;
+        }
+    }
+    printf(&quot;%d/%zu tests passed\n&quot;, (int)registry().size() - failed, registry().size());
+    return failed ? 1 : 0;
+}</textarea></div>
+<ul>
+<li><strong>L1–L7</strong> Headers.</li>
+<li><strong>L10–L16</strong> Errors: <code>check</code> throws a <code>CudaError</code> describing what failed and where; <code>CUDA_CHECK</code> passes the call's text and location; <code>LAUNCH_CHECK</code> checks both launch errors and execution errors after a kernel.</li>
+<li><strong>L19–L43</strong> <code>DeviceBuffer&lt;T&gt;</code>: allocates in its constructor (nothing for size 0), frees in its destructor, can't be copied, and moves by stealing the pointer and leaving the source empty (as in the exercise). <code>std::exchange</code> sets the source to null and returns the old value in one step.</li>
+<li><strong>L46–L49</strong> A grid-stride SAXPY with <code>size_t</code> indices, correct for any n including 0.</li>
+<li><strong>L51–L62</strong> A grid-stride sum with a double accumulator per thread, a shared-memory tree, and one double atomic per block.</li>
+<li><strong>L64–L71</strong> The grid size: enough blocks for n but no more than can be co-resident (SMs × blocks per SM from the occupancy API), and at least one, as in the exercise.</li>
+<li><strong>L73–L79</strong> A checked host wrapper around the sum kernel; the accumulator is an RAII buffer too.</li>
+<li><strong>L82–L86</strong> The test framework in five lines: a global registry of named test functions, a <code>TEST</code> macro that defines a function and registers it at static-initialisation time, and <code>EXPECT</code>, which throws on failure.</li>
+<li><strong>L88–L98</strong> SAXPY against the CPU for sizes 0, 1, 255, 256, 257 and 1 000 003, compared exactly: the operands are small integers, so every result is exact whether or not the multiply and add are fused into an FMA.</li>
+<li><strong>L100–L106</strong> The sum of 16 M floats within 10⁻⁶ relative error of the exact value.</li>
+<li><strong>L108–L118</strong> 100 allocate–move–destroy cycles must leave free memory unchanged.</li>
+<li><strong>L120–L129</strong> A launch with 2048 threads per block must be reported as an invalid configuration through the exception.</li>
+<li><strong>L131–L143</strong> Report device, versions (encoded as 1000 × major + 10 × minor) and the kernel's register count and compiled architectures.</li>
+<li><strong>L144–L155</strong> Run every registered test, catching failures so one failing test doesn't stop the others, and return a non-zero exit code if any failed (so CI notices).</li>
+</ul>
+<p>Output (Tesla T4):</p>
+<div class="code" data-lang="text" data-mode=""><div class="code-head"><span class="code-label">Output</span><span class="code-actions"></span></div><pre><code><span class="ln">Tesla T4 (sm_75), driver 13.0, runtime 12.9
+</span><span class="ln">saxpy: 10 registers, binary sm_75, PTX 75, grid for 1M elements: 160 blocks
+</span><span class="ln">[ PASS ] saxpy_matches_cpu_for_awkward_sizes
+</span><span class="ln">[ PASS ] sum_is_accurate
+</span><span class="ln">[ PASS ] buffers_do_not_leak
+</span><span class="ln">[ PASS ] errors_are_reported
+</span><span class="ln">4/4 tests passed
+</span></code></pre><textarea class="raw" hidden>Tesla T4 (sm_75), driver 13.0, runtime 12.9
+saxpy: 10 registers, binary sm_75, PTX 75, grid for 1M elements: 160 blocks
+[ PASS ] saxpy_matches_cpu_for_awkward_sizes
+[ PASS ] sum_is_accurate
+[ PASS ] buffers_do_not_leak
+[ PASS ] errors_are_reported
+4/4 tests passed</textarea></div>
+<p>The driver (13.0) is newer than the runtime the program was built with (12.9), which is always allowed. The kernel was compiled to SASS for sm_75 (matching the T4, so no JIT) with PTX 7.5 embedded. The grid for a million elements is capped at 160 blocks: 40 SMs × 4 co-resident 256-thread blocks, the most the T4 can run at once, with the grid-stride loop covering the rest. All four tests pass, including the one that deliberately provokes an error and checks it's reported correctly, which is a test of the error handling itself.</p>
+<p><strong>Extensions.</strong> (1) Add a <code>Stream</code> and an <code>Event</code> RAII class and give every function a stream parameter. (2) Make the tests run under <code>compute-sanitizer</code> on your machine and add a deliberately out-of-bounds test to see memcheck catch it. (3) Write a CMake project for this toolkit with a library target, a test executable and <code>ctest</code>. (4) Port it to HIP with <code>hipify-perl</code> and note what changed.</p></div></details>
+  <div class="module-done"><button class="btn" id="mark-done" data-mod="27-cuda-in-practice">Mark module as completed ✓</button></div>
+  <nav class="prevnext"><a class="prev" href="26-capstone-neural-network.html">← 26. Capstone: Training a Neural Network from Scratch</a><a class="next" href="../progress.html">See your progress →</a></nav>
+</article></main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../assets/search-index.js?v=0573fcd032" defer></script>
+<script src="../assets/memviz.js?v=0573fcd032" defer></script>
+<script src="../assets/widgets.js?v=0573fcd032" defer></script>
+<script src="../assets/app.js?v=0573fcd032" defer></script>
+</body>
+</html>
