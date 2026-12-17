@@ -162,3 +162,16 @@ cudaGraphInstantiate(&ex, gr, 0);  cudaGraphLaunch(ex, s);
 | FP16 | 9.8 × 10⁻⁴ | 65 504 |
 
 Sums: pairwise or Kahan, or accumulate in a wider type. Compare with tolerances, not `==`.
+
+## Specialised APIs ([Module 28](modules/28-specialised-apis.html))
+
+| Need | API |
+|---|---|
+| hardware interpolation, boundary modes | texture object: `cudaCreateTextureObject`, `tex2D<float>(tex, x + 0.5f, y + 0.5f)` (centres at i + 0.5; weights have 8 fractional bits) |
+| writing a CUDA array | surface object: `surf2Dwrite(v, surf, x * sizeof(T), y)` (x in bytes) |
+| load code at run time | driver API: `cuModuleLoadData`, `cuModuleGetFunction`, `cuLaunchKernel(..., args = {&a, &b}, ...)` |
+| compile at run time | NVRTC: `nvrtcCompileProgram(prog, n, {"--gpu-architecture=compute_75", "-DK=4"})`, cache by source + options + arch |
+| share with OpenGL / Vulkan | `cudaGraphicsGLRegisterBuffer` + map/unmap; `cudaImportExternalMemory` + external semaphores |
+| growable buffer, IPC | VMM: `cuMemAddressReserve` → `cuMemCreate` → `cuMemMap` → `cuMemSetAccess` (multiples of the granularity, 2 MiB on the T4) |
+| allocation inside loops | `cudaMallocAsync` / `cudaFreeAsync` + `cudaMemPoolAttrReleaseThreshold` |
+| profiling | `nsys profile -o r ./app` (timeline), `ncu --set full -k regex:name -o k ./app` (one kernel, use baselines) |
