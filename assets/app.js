@@ -83,7 +83,7 @@
     return j;
   }
   // A program may request libraries or macros with a comment such as  // nvcc-flags: -lcublas -lcurand
-  const SAFE_FLAG = /^(-l(cublas|cublasLt|curand|cufft|cusparse|cusolver|nvToolsExt|cublas_static|cublasLt_static|curand_static|cufft_static|cusparse_static|culibos)|-D[A-Za-z_]\w*(=[\w.]+)?|--use_fast_math|-O[0-3]|-G|-lineinfo|-rdc=true|-lcudadevrt|-maxrregcount=\d+|-Xptxas=-v)$/;
+  const SAFE_FLAG = /^(-l(cuda|nvrtc|nvrtc_static|nvrtc-builtins_static|nvptxcompiler_static|cublas|cublasLt|curand|cufft|cusparse|cusolver|nvToolsExt|cublas_static|cublasLt_static|curand_static|cufft_static|cusparse_static|culibos)|-D[A-Za-z_]\w*(=[\w.]+)?|--use_fast_math|-O[0-3]|-G|-lineinfo|-rdc=true|-lcudadevrt|-maxrregcount=\d+|-Xptxas=-v)$/;
   function srcFlags(src) {
     const m = /^\s*\/\/\s*nvcc-flags:\s*(.+)$/m.exec(src || "");
     return m ? m[1].trim().split(/\s+/).filter((f) => SAFE_FLAG.test(f)) : [];
