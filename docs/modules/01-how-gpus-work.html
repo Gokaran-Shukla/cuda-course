@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How GPUs Work: Your First CUDA Program · CUDA Mastery</title>
+<meta name="description" content="An interactive C programming course from beginner to systems level, with tutorials, diagrams and step-by-step memory visualizations, single- and multiple-answer quizzes and an auto-graded exercise for every concept, and an ambitious project after every module, all with line-by-line solutions. Readers compile and run C in the browser. Similar to an online textbook or tutorial site.">
+<meta name="description" content="Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
+<script>try{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+
+</head>
+<body data-page="module" data-root="../">
+<div class="progress-bar" id="readbar"></div>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" aria-label="Open navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">CU</span> <span>CUDA Mastery</span></a>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search the course…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <nav class="top-links">
+    <a href="../playground.html">Playground</a>
+    <a href="../arena.html">Practice Arena</a>
+    <a href="../progress.html">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class="active"><a href="../modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li></ol><div class="side-foot"><a href="../index.html#plan">Study plan</a> · <a href="../cheatsheet.html">Cheat sheet</a></div></aside>
+  <main class="content" id="main">
+<article class="module" data-module="01-how-gpus-work">
+  <div class="module-hero">
+    <div class="kicker">Module 01 <span class="pill focus">★☆☆ Beginner</span><span class="pill">⏱ 10 h</span><span class="pill">10 quizzes</span><span class="pill">5 exercises</span><span class="pill">0 memory diagrams</span></div>
+    <h1>How GPUs Work: Your First CUDA Program</h1>
+    <p class="lede">Why GPUs exist and what they are good at - latency-oriented CPUs versus throughput-oriented GPUs, and when a problem suits the GPU; the CUDA programming model - host and device, kernels, the &lt;&lt;&lt;grid, block&gt;&gt;&gt; launch, asynchrony and synchronisation; how nvcc turns one .cu file into CPU code plus PTX and SASS for the GPU, and what compute capability means; your first parallel kernels with threadIdx, blockIdx and blockDim; and querying the GPU you are running on. Project: a Mandelbrot-set renderer that computes every pixel in its own GPU thread.</p>
+    <div class="mod-score" data-mod="01-how-gpus-work"></div>
+  </div>
+  <details class="toc" open><summary>In this module</summary><ol><li><a href="#1-1-latency-versus-throughput">1.1 Latency versus throughput</a></li><li><a href="#1-2-host-device-and-kernels">1.2 Host, device and kernels</a></li><li><a href="#1-3-from-cu-to-gpu-machine-code">1.3 From .cu to GPU machine code</a></li><li><a href="#1-4-threads-blocks-and-the-grid">1.4 Threads, blocks and the grid</a></li><li><a href="#1-5-knowing-your-gpu">1.5 Knowing your GPU</a></li><li><a href="#module-project-a-mandelbrot-renderer-on-the-gpu">Module project: a Mandelbrot renderer on the GPU</a></li></ol></details>
+  <p>A modern GPU is a processor with tens of thousands of threads in flight. It was built to shade millions of pixels per frame, and it turned out to be equally good at the arithmetic of science and AI: simulating molecules and galaxies, solving PDEs, training neural networks. <strong>CUDA</strong> is NVIDIA's platform for programming those GPUs in C++. You write ordinary C++ for the CPU (the <em>host</em>) plus special functions called <strong>kernels</strong> that run on the GPU (the <em>device</em>), many thousands of copies at once.</p>
+<p>Every example on these pages is real CUDA: press <strong>▶ Run</strong> and it is compiled with <code>nvcc</code> and executed on an NVIDIA GPU through Compiler Explorer. <strong>PTX</strong> shows the GPU assembly the compiler produced.</p>
+<h2 id="1-1-latency-versus-throughput"><a class="anchor" href="#1-1-latency-versus-throughput">#</a>1.1 Latency versus throughput</h2>
+<p>A CPU core is designed to finish <strong>one</strong> instruction stream as fast as possible. It spends most of its silicon on large caches, branch prediction and out-of-order execution to hide memory latency for that one stream. A GPU makes the opposite bet: it spends its silicon on <strong>many simple arithmetic units</strong>, and hides memory latency by keeping so many threads resident that whenever some wait for memory, others are ready to compute.</p>
+<figure class="diagram custom"><div class="svgbox"><svg viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">
+<text x="150" y="18" text-anchor="middle" font-weight="700" fill="currentColor">CPU: a few powerful cores</text>
+<rect x="20" y="28" width="260" height="200" rx="8" fill="none" stroke="currentColor" opacity=".4"/>
+<g fill="#4c8bf5" fill-opacity=".85"><rect x="32" y="40" width="70" height="60" rx="5"/><rect x="112" y="40" width="70" height="60" rx="5"/><rect x="32" y="108" width="70" height="60" rx="5"/><rect x="112" y="108" width="70" height="60" rx="5"/></g>
+<g fill="#fff" font-size="10" text-anchor="middle"><text x="67" y="74">core + OoO</text><text x="147" y="74">core + OoO</text><text x="67" y="142">core + OoO</text><text x="147" y="142">core + OoO</text></g>
+<rect x="192" y="40" width="78" height="128" rx="5" fill="#f2a93b" fill-opacity=".8"/><text x="231" y="100" text-anchor="middle" fill="#000" font-size="11">large</text><text x="231" y="114" text-anchor="middle" fill="#000" font-size="11">caches</text>
+<rect x="32" y="176" width="238" height="42" rx="5" fill="#8e6bd8" fill-opacity=".7"/><text x="151" y="201" text-anchor="middle" fill="#fff">DRAM ~100 GB/s</text>
+<text x="500" y="18" text-anchor="middle" font-weight="700" fill="currentColor">GPU: many simple cores in SMs</text>
+<rect x="360" y="28" width="280" height="200" rx="8" fill="none" stroke="currentColor" opacity=".4"/>
+<g fill="#3fb57a" fill-opacity=".85">
+<rect x="370" y="38" width="62" height="52" rx="4"/><rect x="438" y="38" width="62" height="52" rx="4"/><rect x="506" y="38" width="62" height="52" rx="4"/><rect x="574" y="38" width="56" height="52" rx="4"/>
+<rect x="370" y="96" width="62" height="52" rx="4"/><rect x="438" y="96" width="62" height="52" rx="4"/><rect x="506" y="96" width="62" height="52" rx="4"/><rect x="574" y="96" width="56" height="52" rx="4"/></g>
+<g fill="#fff" font-size="10" text-anchor="middle"><text x="401" y="60">SM</text><text x="469" y="60">SM</text><text x="537" y="60">SM</text><text x="602" y="60">SM</text><text x="401" y="118">SM</text><text x="469" y="118">SM</text><text x="537" y="118">SM</text><text x="602" y="118">SM</text>
+<text x="401" y="76" font-size="8">128 lanes</text><text x="469" y="76" font-size="8">128 lanes</text><text x="537" y="76" font-size="8">128 lanes</text><text x="602" y="76" font-size="8">128 lanes</text></g>
+<rect x="370" y="154" width="260" height="18" rx="4" fill="#f2a93b" fill-opacity=".8"/><text x="500" y="167" text-anchor="middle" fill="#000" font-size="10">shared L2 cache</text>
+<rect x="370" y="178" width="260" height="40" rx="5" fill="#8e6bd8" fill-opacity=".7"/><text x="500" y="202" text-anchor="middle" fill="#fff">HBM / GDDR ~1–3 TB/s</text>
+<text x="330" y="244" text-anchor="middle" fill="currentColor" opacity=".7" font-size="11">CPU: minimise the time of one thread · GPU: maximise the work finished per second</text>
+</svg>
+A CPU devotes its area to making a few threads fast; a GPU devotes it to arithmetic units grouped into streaming multiprocessors (SMs), and feeds them with very high memory bandwidth.</div></figure>
+<p>Typical numbers (2024–2026 hardware):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Server CPU</th>
+<th>Data-centre GPU (e.g. H100)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cores / lanes</td>
+<td>32–128 cores</td>
+<td>132 SMs × 128 FP32 lanes ≈ 17 000</td>
+</tr>
+<tr>
+<td>threads in flight</td>
+<td>64–256</td>
+<td>up to 2048 per SM ≈ 270 000</td>
+</tr>
+<tr>
+<td>peak FP32</td>
+<td>~5 TFLOP/s</td>
+<td>~67 TFLOP/s (plus ~1 000 on tensor cores)</td>
+</tr>
+<tr>
+<td>memory bandwidth</td>
+<td>~0.3 TB/s</td>
+<td>~3.3 TB/s</td>
+</tr>
+<tr>
+<td>latency of one operation</td>
+<td>low</td>
+<td>high — hidden by parallelism</td>
+</tr>
+</tbody>
+</table>
+<p>So a GPU wins when a problem has <strong>lots of independent work</strong> — the same operation over millions of elements — and loses when the work is sequential, branchy, or too small to fill the machine. Typical GPU-friendly tasks: dense and sparse linear algebra, stencils and PDEs, Monte Carlo, N-body forces, FFTs, image processing, and neural networks.</p>
+<div class="quiz" data-qid="01-how-gpus-work-q1" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>Why can a GPU tolerate a memory latency of several hundred cycles without large caches for every core?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q1"><span class="opt-text">Its memory is faster than a CPU's cache</span></label><label class="opt" data-correct="1"><input type="radio" name="01-how-gpus-work-q1"><span class="opt-text">It keeps so many threads resident that while some wait for memory, others are ready to compute</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q1"><span class="opt-text">GPU programs never read memory</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q1"><span class="opt-text">It predicts which memory will be needed</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>This is <em>latency hiding by parallelism</em>: the GPU switches between warps for free every cycle.</p></div></div>
+<div class="quiz" data-qid="01-how-gpus-work-q2" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which workloads suit a GPU well?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q2"><span class="opt-text">Applying the same update to every cell of a 4096 × 4096 grid</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q2"><span class="opt-text">Computing forces between 100 000 particles</span></label><label class="opt" data-correct="0"><input type="checkbox" name="01-how-gpus-work-q2"><span class="opt-text">Parsing a single JSON file character by character</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q2"><span class="opt-text">Multiplying two large matrices</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Sequential, dependency-heavy work (like a parser's state machine) leaves the GPU's thousands of lanes idle.</p></div></div>
+<h2 id="1-2-host-device-and-kernels"><a class="anchor" href="#1-2-host-device-and-kernels">#</a>1.2 Host, device and kernels</h2>
+<p>A CUDA program is a C++ program with two kinds of code:</p>
+<ul>
+<li><strong>Host code</strong> runs on the CPU: <code>main</code>, file I/O, allocating GPU memory, launching work.</li>
+<li><strong>Device code</strong> runs on the GPU. A function marked <strong><code>__global__</code></strong> is a <strong>kernel</strong>: it is called from the host and executed by many GPU threads at once. A function marked <strong><code>__device__</code></strong> runs on the GPU and is called from kernels.</li>
+</ul>
+<p>A kernel launch names the kernel and its <strong>execution configuration</strong> in triple angle brackets: <code>kernel&lt;&lt;&lt;blocks, threadsPerBlock&gt;&gt;&gt;(args)</code>. Every thread runs the same function body, and finds out <em>which</em> thread it is through built-in variables.</p>
+<div class="code runnable" data-lang="cuda" data-mode=""><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">hello</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"Hello from thread %d of block %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">hello</span><span class="o">&lt;&lt;&lt;</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;&gt;&gt;</span><span class="p">();</span><span class="w">            </span><span class="c1">// 2 blocks of 4 threads = 8 threads</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span><span class="w">      </span><span class="c1">// wait for the GPU to finish (and flush its printf buffer)</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"Back on the CPU</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+__global__ void hello() {
+    printf(&quot;Hello from thread %d of block %d\n&quot;, threadIdx.x, blockIdx.x);
+}
+
+int main() {
+    hello&lt;&lt;&lt;2, 4&gt;&gt;&gt;();            // 2 blocks of 4 threads = 8 threads
+    cudaDeviceSynchronize();      // wait for the GPU to finish (and flush its printf buffer)
+    printf(&quot;Back on the CPU\n&quot;);
+}</textarea></div>
+<p>Three things to notice:</p>
+<ol>
+<li><strong>Launches are asynchronous.</strong> <code>hello&lt;&lt;&lt;2, 4&gt;&gt;&gt;()</code> queues the work and returns immediately; the CPU keeps going. <code>cudaDeviceSynchronize()</code> blocks until the GPU has finished. Without it, <code>main</code> could return before the kernel runs.</li>
+<li><strong>Order between threads isn't guaranteed.</strong> Blocks may run in any order, on any SM. Output from different blocks may interleave differently from run to run.</li>
+<li><strong>Kernels return <code>void</code>.</strong> Results come back through memory the kernel writes.</li>
+</ol>
+<div class="code runnable" data-lang="cuda" data-mode=""><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">          </span><span class="c1">// GPU helper, callable from kernels</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">squares</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w">                                 </span><span class="c1">// 0..blockDim.x-1</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="n">i</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span><span class="w">            </span><span class="c1">// memory both CPU and GPU can access</span>
+</span><span class="ln"><span class="w">    </span><span class="n">squares</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span><span class="w">                             </span><span class="c1">// must finish before the CPU reads `out`</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d "</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+__device__ int square(int x) { return x * x; }          // GPU helper, callable from kernels
+
+__global__ void squares(int *out) {
+    int i = threadIdx.x;                                 // 0..blockDim.x-1
+    out[i] = square(i);
+}
+
+int main() {
+    int *out;
+    cudaMallocManaged(&amp;out, 8 * sizeof(int));            // memory both CPU and GPU can access
+    squares&lt;&lt;&lt;1, 8&gt;&gt;&gt;(out);
+    cudaDeviceSynchronize();                             // must finish before the CPU reads `out`
+    for (int i = 0; i &lt; 8; i++) printf(&quot;%d &quot;, out[i]);
+    printf(&quot;\n&quot;);
+    cudaFree(out);
+}</textarea></div>
+<p><code>cudaMallocManaged</code> allocates <strong>unified memory</strong>, which the CPU and GPU can both access; the driver migrates pages as needed. It's the simplest way to start. Module 4 covers explicit device memory (<code>cudaMalloc</code> + <code>cudaMemcpy</code>), which gives full control.</p>
+<div class="code runnable" data-lang="cuda" data-mode="error"><div class="code-head"><span class="code-label">CUDA C++ · does not compile, on purpose</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">twice</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">     </span><span class="c1">// error: a __global__ function must return void</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ int twice(int x) {     // error: a __global__ function must return void
+    return 2 * x;
+}
+
+int main() {}</textarea></div>
+<div class="quiz" data-qid="01-how-gpus-work-q3" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>What does <code>kernel&lt;&lt;&lt;4, 64&gt;&gt;&gt;(p)</code> do?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q3"><span class="opt-text">Calls <code>kernel</code> 4 times, each with 64 arguments</span></label><label class="opt" data-correct="1"><input type="radio" name="01-how-gpus-work-q3"><span class="opt-text">Launches 4 blocks of 64 threads, so 256 threads each run <code>kernel(p)</code></span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q3"><span class="opt-text">Launches 64 blocks of 4 threads</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q3"><span class="opt-text">Runs <code>kernel</code> on 4 GPUs</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>The first value is the number of blocks (the grid size), the second the threads per block.</p></div></div>
+<div class="quiz" data-qid="01-how-gpus-work-q4" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about kernel launches are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q4"><span class="opt-text">The launch returns to the CPU before the kernel has finished</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q4"><span class="opt-text"><code>cudaDeviceSynchronize()</code> waits for all previously launched GPU work</span></label><label class="opt" data-correct="0"><input type="checkbox" name="01-how-gpus-work-q4"><span class="opt-text">Blocks always execute in order of <code>blockIdx.x</code></span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q4"><span class="opt-text">A <code>__global__</code> function must return <code>void</code></span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>No ordering between blocks is guaranteed; design kernels so that order doesn't matter.</p></div></div>
+<div class="exercise" data-eid="01-how-gpus-work-ex1"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Fill an array on the GPU</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write the kernel <code>__global__ void fill(int *a, int n, int value)</code> that sets <code>a[i] = value</code> for every <code>i &lt; n</code>, where <code>i = blockIdx.x * blockDim.x + threadIdx.x</code>. The tests launch more threads than elements (a whole number of blocks), so <strong>threads with <code>i &gt;= n</code> must do nothing</strong> — the tests check that the memory just past the end is untouched.</p></div><textarea class="ex-starter" hidden>__global__ void fill(int *a, int n, int value) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    a[i] = value;
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    const int n = 1000, guard = 64;
+    int *a;
+    cudaMallocManaged(&amp;a, (n + guard) * sizeof(int));
+    for (int i = 0; i &lt; n + guard; i++) a[i] = -1;
+    fill&lt;&lt;&lt;(n + 127) / 128, 128&gt;&gt;&gt;(a, n, 7);          // 8 blocks x 128 = 1024 threads for 1000 elements
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(a[0], 7);
+    CHECK_INT(a[n - 1], 7);
+    int bad = 0;
+    for (int i = 0; i &lt; n; i++) bad += a[i] != 7;
+    CHECK_INT(bad, 0);
+    int touched = 0;
+    for (int i = n; i &lt; n + guard; i++) touched += a[i] != -1;
+    CHECK_INT(touched, 0);
+    cudaFree(a);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 5 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(a[0], 7);</code></li><li><code>CHECK_INT(a[n - 1], 7);</code></li><li><code>CHECK_INT(bad, 0);</code></li><li><code>CHECK_INT(touched, 0);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="n">guard</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">guard</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">guard</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">fill</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">127</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span><span class="w">          </span><span class="c1">// 8 blocks x 128 = 1024 threads for 1000 elements</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">a</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">a</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">touched</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">guard</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">touched</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">touched</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">a</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    const int n = 1000, guard = 64;
+    int *a;
+    cudaMallocManaged(&amp;a, (n + guard) * sizeof(int));
+    for (int i = 0; i &lt; n + guard; i++) a[i] = -1;
+    fill&lt;&lt;&lt;(n + 127) / 128, 128&gt;&gt;&gt;(a, n, 7);          // 8 blocks x 128 = 1024 threads for 1000 elements
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(a[0], 7);
+    CHECK_INT(a[n - 1], 7);
+    int bad = 0;
+    for (int i = 0; i &lt; n; i++) bad += a[i] != 7;
+    CHECK_INT(bad, 0);
+    int touched = 0;
+    for (int i = n; i &lt; n + guard; i++) touched += a[i] != -1;
+    CHECK_INT(touched, 0);
+    cudaFree(a);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">fill</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void fill(int *a, int n, int value) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        a[i] = value;
+    }
+}</textarea></div><ul>
+<li><strong>L1</strong> <code>__global__</code> marks a kernel: launched from the host, executed by every thread of the grid.</li>
+<li><strong>L2</strong> The standard 1-D global index: the block's offset (<code>blockIdx.x * blockDim.x</code>) plus the thread's position inside its block.</li>
+<li><strong>L3–L5</strong> The <strong>bounds check</strong>. Grids come in whole blocks, so the last block usually has threads past the end of the data. Without the check they write out of bounds. On a real GPU that corrupts other allocations or triggers an <em>illegal address</em> error, so the bug can stay hidden for a long time. The starter overwrote 24 elements of the guard region.</li>
+</ul></div></details></div>
+<div class="exercise" data-eid="01-how-gpus-work-ex2"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Reverse into a second array</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>__global__ void reverse(const int *in, int *out, int n)</code> so that <code>out[n - 1 - i] = in[i]</code> for every <code>i &lt; n</code>, one element per thread. The tests use a size that isn't a multiple of the block size.</p></div><textarea class="ex-starter" hidden>__global__ void reverse(const int *in, int *out, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) out[n - i] = in[i];
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    const int n = 333;
+    int *in, *out;
+    cudaMallocManaged(&amp;in, n * sizeof(int));
+    cudaMallocManaged(&amp;out, (n + 1) * sizeof(int));
+    for (int i = 0; i &lt; n; i++) { in[i] = i * 3; out[i] = -1; }
+    out[n] = -7;
+    reverse&lt;&lt;&lt;(n + 31) / 32, 32&gt;&gt;&gt;(in, out, n);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(out[0], (n - 1) * 3);
+    CHECK_INT(out[n - 1], 0);
+    CHECK_INT(out[n / 2], (n - 1 - n / 2) * 3);
+    CHECK_INT(out[n], -7);
+    cudaFree(in); cudaFree(out);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 5 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(out[0], (n - 1) * 3);</code></li><li><code>CHECK_INT(out[n - 1], 0);</code></li><li><code>CHECK_INT(out[n / 2], (n - 1 - n / 2) * 3);</code></li><li><code>CHECK_INT(out[n], -7);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">333</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-7</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">reverse</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">n</span><span class="p">],</span><span class="w"> </span><span class="mi">-7</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">in</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    const int n = 333;
+    int *in, *out;
+    cudaMallocManaged(&amp;in, n * sizeof(int));
+    cudaMallocManaged(&amp;out, (n + 1) * sizeof(int));
+    for (int i = 0; i &lt; n; i++) { in[i] = i * 3; out[i] = -1; }
+    out[n] = -7;
+    reverse&lt;&lt;&lt;(n + 31) / 32, 32&gt;&gt;&gt;(in, out, n);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(out[0], (n - 1) * 3);
+    CHECK_INT(out[n - 1], 0);
+    CHECK_INT(out[n / 2], (n - 1 - n / 2) * 3);
+    CHECK_INT(out[n], -7);
+    cudaFree(in); cudaFree(out);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">reverse</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void reverse(const int *in, int *out, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) out[n - 1 - i] = in[i];
+}</textarea></div><ul>
+<li><strong>L1</strong> <code>in</code> is <code>const</code>: the kernel only reads it, and saying so lets the compiler use read-only caching paths.</li>
+<li><strong>L2–L3</strong> Each thread moves one element to its mirrored position. Index <code>n − 1 − i</code> maps 0 to the last element and <code>n − 1</code> to 0. The starter's <code>n − i</code> was off by one: it wrote one element past the end (overwriting the guard value) and never filled <code>out[0]</code>. Off-by-one errors in index arithmetic are the most common CUDA bug, so make a habit of checking the first and last element.</li>
+</ul></div></details></div>
+<h2 id="1-3-from-cu-to-gpu-machine-code"><a class="anchor" href="#1-3-from-cu-to-gpu-machine-code">#</a>1.3 From .cu to GPU machine code</h2>
+<p><code>nvcc</code>, the CUDA compiler driver, splits a <code>.cu</code> file in two. Host code goes to the system C++ compiler (gcc, clang or MSVC). Device code is compiled into:</p>
+<ul>
+<li><strong>PTX</strong>, a virtual instruction set, stable across GPU generations (like a portable assembly);</li>
+<li><strong>SASS</strong>, the real machine code for a specific GPU architecture.</li>
+</ul>
+<p>Both are embedded in the executable as a <strong>fat binary</strong>. At run time the driver picks the SASS that matches your GPU, or JIT-compiles the PTX if there is none.</p>
+<figure class="diagram dg-flow"><div class="svgbox"><svg class="dg" viewBox="0 0 839 338" width="839" role="img"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs><rect class="ffile" x="10" y="10" width="461" height="38" rx="6"/><text class="ffile-t" x="240" y="34" text-anchor="middle">your_program.cu | host code + device code in one file</text><rect class="ffile" x="10" y="66" width="280" height="38" rx="6"/><text class="ffile-t" x="150" y="90" text-anchor="middle">nvcc front end | separates them</text><rect class="ffile" x="10" y="122" width="551" height="38" rx="6"/><text class="ffile-t" x="285" y="146" text-anchor="middle">host C++ compiler | CPU code that also contains the launch stubs</text><rect class="ffile" x="10" y="178" width="625" height="38" rx="6"/><text class="ffile-t" x="322" y="202" text-anchor="middle">device compiler (NVVM) | device code → PTX (virtual ISA, e.g. compute_80)</text><rect class="ffile" x="10" y="234" width="510" height="38" rx="6"/><text class="ffile-t" x="265" y="258" text-anchor="middle">ptxas | PTX → SASS machine code for a real GPU (e.g. sm_80)</text><rect class="ffile" x="10" y="290" width="797" height="38" rx="6"/><text class="ffile-t" x="408" y="314" text-anchor="middle">fat binary | SASS + PTX embedded in the executable; the driver JIT-compiles PTX for newer GPUs</text></svg></div></figure>
+<p>The GPU generation is identified by its <strong>compute capability</strong> (CC), <code>major.minor</code>: 7.0 Volta (V100), 7.5 Turing (T4, RTX 20xx), 8.0 Ampere (A100), 8.6 (RTX 30xx), 8.9 Ada (RTX 40xx, L4), 9.0 Hopper (H100), 10.x/12.x Blackwell. Features such as tensor-core types, larger shared memory or thread-block clusters depend on it. Choose targets with <code>-arch</code>:</p>
+<div class="code" data-lang="bash" data-mode=""><div class="code-head"><span class="code-label">Shell</span><span class="code-actions"></span></div><pre><code><span class="ln">nvcc<span class="w"> </span>-O2<span class="w"> </span>-arch<span class="o">=</span>sm_80<span class="w"> </span>saxpy.cu<span class="w"> </span>-o<span class="w"> </span>saxpy<span class="w">                </span><span class="c1"># SASS for sm_80 plus PTX for compute_80</span>
+</span><span class="ln">nvcc<span class="w"> </span>-O2<span class="w"> </span>-gencode<span class="w"> </span><span class="nv">arch</span><span class="o">=</span>compute_70,code<span class="o">=</span>sm_70<span class="w"> </span><span class="se">\</span>
+</span><span class="ln"><span class="w">         </span>-gencode<span class="w"> </span><span class="nv">arch</span><span class="o">=</span>compute_80,code<span class="o">=</span>sm_80<span class="w"> </span><span class="se">\</span>
+</span><span class="ln"><span class="w">         </span>-gencode<span class="w"> </span><span class="nv">arch</span><span class="o">=</span>compute_90,code<span class="o">=[</span>sm_90,compute_90<span class="o">]</span><span class="w"> </span>app.cu<span class="w"> </span>-o<span class="w"> </span>app<span class="w">   </span><span class="c1"># several targets</span>
+</span><span class="ln">nvcc<span class="w"> </span>-arch<span class="o">=</span>native<span class="w"> </span>app.cu<span class="w">                               </span><span class="c1"># build for the GPU in this machine</span>
+</span><span class="ln">nvcc<span class="w"> </span>--ptx<span class="w"> </span>kernel.cu<span class="w"> </span>-o<span class="w"> </span>kernel.ptx<span class="w">                     </span><span class="c1"># just emit PTX</span>
+</span><span class="ln">cuobjdump<span class="w"> </span>-sass<span class="w"> </span>app<span class="w">                                    </span><span class="c1"># disassemble the SASS in a binary</span>
+</span></code></pre><textarea class="raw" hidden>nvcc -O2 -arch=sm_80 saxpy.cu -o saxpy                # SASS for sm_80 plus PTX for compute_80
+nvcc -O2 -gencode arch=compute_70,code=sm_70 \
+         -gencode arch=compute_80,code=sm_80 \
+         -gencode arch=compute_90,code=[sm_90,compute_90] app.cu -o app   # several targets
+nvcc -arch=native app.cu                               # build for the GPU in this machine
+nvcc --ptx kernel.cu -o kernel.ptx                     # just emit PTX
+cuobjdump -sass app                                    # disassemble the SASS in a binary</textarea></div>
+<p>Press <strong>PTX</strong> on the next example to see what one line of CUDA becomes. You'll recognise <code>ld.global</code> (load from global memory), <code>fma.rn.f32</code> (fused multiply-add) and <code>st.global</code>. The special registers <code>%ctaid.x</code>, <code>%ntid.x</code> and <code>%tid.x</code> are <code>blockIdx.x</code>, <code>blockDim.x</code> and <code>threadIdx.x</code>: CTA, "cooperative thread array", is the hardware name for a block.</p>
+<div class="code runnable" data-lang="cuda" data-mode=""><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">saxpy</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0f</span><span class="p">;</span><span class="w"> </span><span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0f</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">saxpy</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">255</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0f</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">maxErr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">maxErr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fmaxf</span><span class="p">(</span><span class="n">maxErr</span><span class="p">,</span><span class="w"> </span><span class="n">fabsf</span><span class="p">(</span><span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">5.0f</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"max error: %g</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">maxErr</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">y</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+__global__ void saxpy(int n, float a, const float *x, float *y) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) y[i] = a * x[i] + y[i];
+}
+
+int main() {
+    const int n = 1 &lt;&lt; 20;
+    float *x, *y;
+    cudaMallocManaged(&amp;x, n * sizeof(float));
+    cudaMallocManaged(&amp;y, n * sizeof(float));
+    for (int i = 0; i &lt; n; i++) { x[i] = 1.0f; y[i] = 2.0f; }
+    saxpy&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(n, 3.0f, x, y);
+    cudaDeviceSynchronize();
+    float maxErr = 0;
+    for (int i = 0; i &lt; n; i++) maxErr = fmaxf(maxErr, fabsf(y[i] - 5.0f));
+    printf(&quot;max error: %g\n&quot;, maxErr);
+    cudaFree(x); cudaFree(y);
+}</textarea></div>
+<div class="quiz" data-qid="01-how-gpus-work-q5" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>What is PTX?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q5"><span class="opt-text">The CPU assembly that nvcc generates</span></label><label class="opt" data-correct="1"><input type="radio" name="01-how-gpus-work-q5"><span class="opt-text">A virtual GPU instruction set that the driver can compile to the machine code of any later GPU</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q5"><span class="opt-text">A profiler</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q5"><span class="opt-text">The name of NVIDIA's newest GPU</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>PTX gives forward compatibility: a binary with PTX for compute_70 runs on a 2026 GPU via JIT compilation.</p></div></div>
+<div class="quiz" data-qid="01-how-gpus-work-q6" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about compute capability and <code>-arch</code> are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q6"><span class="opt-text">Compute capability identifies the GPU architecture generation and its feature set</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q6"><span class="opt-text">Embedding PTX lets the driver JIT-compile the code for newer GPUs</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q6"><span class="opt-text">SASS built for sm_90 does not run on an sm_80 GPU</span></label><label class="opt" data-correct="0"><input type="checkbox" name="01-how-gpus-work-q6"><span class="opt-text">Compute capability is the number of SMs</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>SASS is architecture-specific; PTX is the portable part of the fat binary.</p></div></div>
+<div class="exercise" data-eid="01-how-gpus-work-ex3"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">A device helper function</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Physics codes evaluate the same formula for every element. Write a <code>__device__</code> function <code>float lj(float r)</code> returning the Lennard-Jones potential 4·(r⁻¹² − r⁻⁶) (with ε = σ = 1). Then write the kernel <code>__global__ void lj_kernel(const float *r, float *e, int n)</code> that stores <code>lj(r[i])</code> in <code>e[i]</code> for every valid <code>i</code>.</p></div><textarea class="ex-starter" hidden>__device__ float lj(float r) {
+    float ir6 = 1.0f / (r * r * r * r * r * r);
+    return 4.0f * (ir6 - ir6 * ir6);
+}
+
+__global__ void lj_kernel(const float *r, float *e, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) e[i] = lj(r[i]);
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    const int n = 300;
+    float *r, *e;
+    cudaMallocManaged(&amp;r, n * sizeof(float));
+    cudaMallocManaged(&amp;e, n * sizeof(float));
+    for (int i = 0; i &lt; n; i++) r[i] = 0.9f + 0.01f * i;
+    lj_kernel&lt;&lt;&lt;(n + 63) / 64, 64&gt;&gt;&gt;(r, e, n);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_DBL(e[10], 0.0f, 1e-5);                         // r = 1: the potential crosses zero
+    float rmin = powf(2.0f, 1.0f / 6.0f);
+    int k = (int)lroundf((rmin - 0.9f) / 0.01f);
+    CHECK_DBL(e[k], 4.0 * (pow(r[k], -12) - pow(r[k], -6)), 1e-4);
+    CHECK(e[k] &lt; -0.99f);                                 // the well depth is -1 at r = 2^(1/6)
+    CHECK(e[0] &gt; 0.0f);                                   // strongly repulsive at short range
+    cudaFree(r); cudaFree(e);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 5 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_DBL(e[10], 0.0f, 1e-5);                         // r = 1: the potential crosses zero</code></li><li><code>CHECK_DBL(e[k], 4.0 * (pow(r[k], -12) - pow(r[k], -6)), 1e-4);</code></li><li><code>CHECK(e[k] &lt; -0.99f);                                 // the well depth is -1 at r = 2^(1/6)</code></li><li><code>CHECK(e[0] &gt; 0.0f);                                   // strongly repulsive at short range</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">e</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">r</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.9f</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.01f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">lj_kernel</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">63</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="mi">10</span><span class="p">],</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-5</span><span class="p">);</span><span class="w">                         </span><span class="c1">// r = 1: the potential crosses zero</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">rmin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">powf</span><span class="p">(</span><span class="mf">2.0f</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0f</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">6.0f</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">lroundf</span><span class="p">((</span><span class="n">rmin</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.9f</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">0.01f</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="n">k</span><span class="p">],</span><span class="w"> </span><span class="mf">4.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">pow</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">k</span><span class="p">],</span><span class="w"> </span><span class="mi">-12</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pow</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">k</span><span class="p">],</span><span class="w"> </span><span class="mi">-6</span><span class="p">)),</span><span class="w"> </span><span class="mf">1e-4</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">-0.99f</span><span class="p">);</span><span class="w">                                 </span><span class="c1">// the well depth is -1 at r = 2^(1/6)</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">);</span><span class="w">                                   </span><span class="c1">// strongly repulsive at short range</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">r</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">e</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    const int n = 300;
+    float *r, *e;
+    cudaMallocManaged(&amp;r, n * sizeof(float));
+    cudaMallocManaged(&amp;e, n * sizeof(float));
+    for (int i = 0; i &lt; n; i++) r[i] = 0.9f + 0.01f * i;
+    lj_kernel&lt;&lt;&lt;(n + 63) / 64, 64&gt;&gt;&gt;(r, e, n);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_DBL(e[10], 0.0f, 1e-5);                         // r = 1: the potential crosses zero
+    float rmin = powf(2.0f, 1.0f / 6.0f);
+    int k = (int)lroundf((rmin - 0.9f) / 0.01f);
+    CHECK_DBL(e[k], 4.0 * (pow(r[k], -12) - pow(r[k], -6)), 1e-4);
+    CHECK(e[k] &lt; -0.99f);                                 // the well depth is -1 at r = 2^(1/6)
+    CHECK(e[0] &gt; 0.0f);                                   // strongly repulsive at short range
+    cudaFree(r); cudaFree(e);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">lj</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">r2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">ir6</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0f</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">r2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r2</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mf">4.0f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">ir6</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ir6</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">ir6</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">lj_kernel</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">e</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lj</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__device__ float lj(float r) {
+    float r2 = r * r;
+    float ir6 = 1.0f / (r2 * r2 * r2);
+    return 4.0f * (ir6 * ir6 - ir6);
+}
+
+__global__ void lj_kernel(const float *r, float *e, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) e[i] = lj(r[i]);
+}</textarea></div><ul>
+<li><strong>L1</strong> <code>__device__</code> functions run on the GPU and can only be called from device code (kernels or other <code>__device__</code> functions). The compiler usually inlines them, so they cost nothing.</li>
+<li><strong>L2–L3</strong> Compute r⁻⁶ with three multiplications and one division. <code>powf</code> would be slower and less accurate.</li>
+<li><strong>L4</strong> The attractive term is −r⁻⁶ and the repulsive term is +r⁻¹² = (r⁻⁶)². The starter had the signs reversed, turning the potential well into a hill.</li>
+<li><strong>L7–L10</strong> Each thread handles one distance, with the usual bounds check.</li>
+</ul></div></details></div>
+<h2 id="1-4-threads-blocks-and-the-grid"><a class="anchor" href="#1-4-threads-blocks-and-the-grid">#</a>1.4 Threads, blocks and the grid</h2>
+<p>Threads are organised in two levels:</p>
+<ul>
+<li>A <strong>block</strong> is a group of up to 1024 threads that run on the <strong>same SM</strong>, can cooperate through fast <strong>shared memory</strong>, and can synchronise with each other.</li>
+<li>The <strong>grid</strong> is all the blocks of one launch. Blocks are independent: they may run in any order, concurrently or one after another, which is what lets the same program scale from a laptop GPU with 20 SMs to a data-centre GPU with 132.</li>
+</ul>
+<p>Inside a kernel, four built-in variables describe a thread's position:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>threadIdx</code></td>
+<td>the thread's index inside its block (<code>.x</code>, <code>.y</code>, <code>.z</code>)</td>
+</tr>
+<tr>
+<td><code>blockIdx</code></td>
+<td>the block's index inside the grid</td>
+</tr>
+<tr>
+<td><code>blockDim</code></td>
+<td>the number of threads per block in each dimension</td>
+</tr>
+<tr>
+<td><code>gridDim</code></td>
+<td>the number of blocks in each dimension</td>
+</tr>
+</tbody>
+</table>
+<p>The hardware also groups every 32 consecutive threads of a block into a <strong>warp</strong>, the unit that actually executes instructions together (Module 6). Explore how indices map to data:</p>
+<div class="widget" data-widget="threadmap" data-args="n=40 block=16"><div class="widget-loading muted">Loading interactive widget…</div></div>
+<p>The pattern you will write thousands of times is:</p>
+<div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// global index of this thread</span>
+</span><span class="ln"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* work on element i */</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="c1">// launched with: kernel&lt;&lt;&lt;(n + B - 1) / B, B&gt;&gt;&gt;(...);   // B = threads per block, often 128 or 256</span>
+</span></code></pre><textarea class="raw" hidden>int i = blockIdx.x * blockDim.x + threadIdx.x;   // global index of this thread
+if (i &lt; n) { /* work on element i */ }
+// launched with: kernel&lt;&lt;&lt;(n + B - 1) / B, B&gt;&gt;&gt;(...);   // B = threads per block, often 128 or 256</textarea></div>
+<p><code>(n + B - 1) / B</code> is the integer ceiling of n / B: enough blocks to cover all n elements.</p>
+<div class="quiz" data-qid="01-how-gpus-work-q7" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>With <code>kernel&lt;&lt;&lt;(1000 + 255) / 256, 256&gt;&gt;&gt;</code>, how many threads are launched, and how many are idle?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q7"><span class="opt-text">1000 launched, none idle</span></label><label class="opt" data-correct="1"><input type="radio" name="01-how-gpus-work-q7"><span class="opt-text">1024 launched, 24 idle</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q7"><span class="opt-text">256 launched, none idle</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q7"><span class="opt-text">1280 launched, 280 idle</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>⌈1000/256⌉ = 4 blocks × 256 = 1024 threads; the 24 with i ≥ 1000 fail the bounds check.</p></div></div>
+<div class="quiz" data-qid="01-how-gpus-work-q8" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about blocks are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q8"><span class="opt-text">Threads of one block run on the same SM and can share fast on-chip memory</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q8"><span class="opt-text">A block can have at most 1024 threads</span></label><label class="opt" data-correct="0"><input type="checkbox" name="01-how-gpus-work-q8"><span class="opt-text">Blocks of a grid can synchronise with each other with <code>__syncthreads()</code></span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q8"><span class="opt-text">Blocks must be independent, because they can run in any order</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p><code>__syncthreads()</code> synchronises the threads of one block only.</p></div></div>
+<div class="exercise" data-eid="01-how-gpus-work-ex4"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Who am I?</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write a kernel <code>__global__ void whoami(int *gidx, int *bidx, int *tidx)</code> that every thread uses to record, at position <code>g = blockIdx.x * blockDim.x + threadIdx.x</code>, its global index in <code>gidx[g]</code>, its block index in <code>bidx[g]</code> and its thread index in <code>tidx[g]</code>. Then write <code>void launch_whoami(int *gidx, int *bidx, int *tidx, int blocks, int threads)</code> that launches it with the given configuration and waits for it.</p></div><textarea class="ex-starter" hidden>__global__ void whoami(int *gidx, int *bidx, int *tidx) {
+    int g = threadIdx.x;
+    gidx[g] = g;
+    bidx[g] = blockIdx.x;
+    tidx[g] = threadIdx.x;
+}
+
+void launch_whoami(int *gidx, int *bidx, int *tidx, int blocks, int threads) {
+    whoami&lt;&lt;&lt;threads, blocks&gt;&gt;&gt;(gidx, bidx, tidx);
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    const int B = 3, T = 4, N = B * T;
+    int *g, *b, *t;
+    cudaMallocManaged(&amp;g, 64 * sizeof(int));
+    cudaMallocManaged(&amp;b, 64 * sizeof(int));
+    cudaMallocManaged(&amp;t, 64 * sizeof(int));
+    for (int i = 0; i &lt; 64; i++) g[i] = b[i] = t[i] = -1;
+    launch_whoami(g, b, t, B, T);
+    CHECK_INT(g[0], 0);
+    CHECK_INT(g[N - 1], N - 1);
+    CHECK_INT(b[5], 1);          // global thread 5 = block 1, thread 1
+    CHECK_INT(t[5], 1);
+    CHECK_INT(b[11], 2);
+    CHECK_INT(t[11], 3);
+    CHECK_INT(g[N], -1);         // nothing beyond the 12 launched threads
+    cudaFree(g); cudaFree(b); cudaFree(t);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 7 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(g[0], 0);</code></li><li><code>CHECK_INT(g[N - 1], N - 1);</code></li><li><code>CHECK_INT(b[5], 1);          // global thread 5 = block 1, thread 1</code></li><li><code>CHECK_INT(t[5], 1);</code></li><li><code>CHECK_INT(b[11], 2);</code></li><li><code>CHECK_INT(t[11], 3);</code></li><li><code>CHECK_INT(g[N], -1);         // nothing beyond the 12 launched threads</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">T</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">t</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">t</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">g</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">launch_whoami</span><span class="p">(</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="n">N</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">5</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">          </span><span class="c1">// global thread 5 = block 1, thread 1</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="mi">5</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">11</span><span class="p">],</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="mi">11</span><span class="p">],</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="n">N</span><span class="p">],</span><span class="w"> </span><span class="mi">-1</span><span class="p">);</span><span class="w">         </span><span class="c1">// nothing beyond the 12 launched threads</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">g</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">b</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">t</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    const int B = 3, T = 4, N = B * T;
+    int *g, *b, *t;
+    cudaMallocManaged(&amp;g, 64 * sizeof(int));
+    cudaMallocManaged(&amp;b, 64 * sizeof(int));
+    cudaMallocManaged(&amp;t, 64 * sizeof(int));
+    for (int i = 0; i &lt; 64; i++) g[i] = b[i] = t[i] = -1;
+    launch_whoami(g, b, t, B, T);
+    CHECK_INT(g[0], 0);
+    CHECK_INT(g[N - 1], N - 1);
+    CHECK_INT(b[5], 1);          // global thread 5 = block 1, thread 1
+    CHECK_INT(t[5], 1);
+    CHECK_INT(b[11], 2);
+    CHECK_INT(t[11], 3);
+    CHECK_INT(g[N], -1);         // nothing beyond the 12 launched threads
+    cudaFree(g); cudaFree(b); cudaFree(t);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">whoami</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">gidx</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">bidx</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">tidx</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">gidx</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">g</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">bidx</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">tidx</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">void</span><span class="w"> </span><span class="n">launch_whoami</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">gidx</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">bidx</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">tidx</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">threads</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">whoami</span><span class="o">&lt;&lt;&lt;</span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="n">threads</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">gidx</span><span class="p">,</span><span class="w"> </span><span class="n">bidx</span><span class="p">,</span><span class="w"> </span><span class="n">tidx</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void whoami(int *gidx, int *bidx, int *tidx) {
+    int g = blockIdx.x * blockDim.x + threadIdx.x;
+    gidx[g] = g;
+    bidx[g] = blockIdx.x;
+    tidx[g] = threadIdx.x;
+}
+
+void launch_whoami(int *gidx, int *bidx, int *tidx, int blocks, int threads) {
+    whoami&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(gidx, bidx, tidx);
+    cudaDeviceSynchronize();
+}</textarea></div><ul>
+<li><strong>L2</strong> Each thread computes its unique global index from its block's offset and its position in the block. The starter used <code>threadIdx.x</code> alone, so every block wrote to the same few slots.</li>
+<li><strong>L3–L5</strong> Record the three indices so the host can inspect the mapping (block 1, thread 1 is global thread 5 when blocks have 4 threads).</li>
+<li><strong>L9</strong> The order inside <code>&lt;&lt;&lt; &gt;&gt;&gt;</code> is <strong>blocks first, then threads per block</strong>. Swapping them, as the starter did, is a classic bug: it still launches 12 threads here, but with the wrong grouping.</li>
+<li><strong>L10</strong> The launch is asynchronous: wait before the host reads the results.</li>
+</ul></div></details></div>
+<h2 id="1-5-knowing-your-gpu"><a class="anchor" href="#1-5-knowing-your-gpu">#</a>1.5 Knowing your GPU</h2>
+<p>Programs often need to adapt to the GPU they run on. <code>cudaGetDeviceProperties</code> returns its name, compute capability, number of SMs, memory sizes and limits:</p>
+<div class="code runnable" data-lang="cuda" data-mode="gpu"><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaGetDeviceCount</span><span class="p">(</span><span class="o">&amp;</span><span class="n">count</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d CUDA device(s)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">count</span><span class="p">;</span><span class="w"> </span><span class="n">d</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaDeviceProp</span><span class="w"> </span><span class="n">p</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cudaGetDeviceProperties</span><span class="p">(</span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">printf</span><span class="p">(</span><span class="s">"device %d: %s, compute capability %d.%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">major</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">minor</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">printf</span><span class="p">(</span><span class="s">"  SMs: %d, max threads per SM: %d, max threads per block: %d, warp size: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span class="ln"><span class="w">               </span><span class="n">p</span><span class="p">.</span><span class="n">multiProcessorCount</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">maxThreadsPerMultiProcessor</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">maxThreadsPerBlock</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="nb">warpSize</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">printf</span><span class="p">(</span><span class="s">"  global memory: %.1f GiB, L2 cache: %d MiB, shared memory per block: %zu KiB</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span class="ln"><span class="w">               </span><span class="n">p</span><span class="p">.</span><span class="n">totalGlobalMem</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1073741824.0</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">l2CacheSize</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">sharedMemPerBlock</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1024</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">printf</span><span class="p">(</span><span class="s">"  max resident threads on the whole GPU: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">multiProcessorCount</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">maxThreadsPerMultiProcessor</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+int main() {
+    int count = 0;
+    cudaGetDeviceCount(&amp;count);
+    printf(&quot;%d CUDA device(s)\n&quot;, count);
+    for (int d = 0; d &lt; count; d++) {
+        cudaDeviceProp p;
+        cudaGetDeviceProperties(&amp;p, d);
+        printf(&quot;device %d: %s, compute capability %d.%d\n&quot;, d, p.name, p.major, p.minor);
+        printf(&quot;  SMs: %d, max threads per SM: %d, max threads per block: %d, warp size: %d\n&quot;,
+               p.multiProcessorCount, p.maxThreadsPerMultiProcessor, p.maxThreadsPerBlock, p.warpSize);
+        printf(&quot;  global memory: %.1f GiB, L2 cache: %d MiB, shared memory per block: %zu KiB\n&quot;,
+               p.totalGlobalMem / 1073741824.0, p.l2CacheSize &gt;&gt; 20, p.sharedMemPerBlock / 1024);
+        printf(&quot;  max resident threads on the whole GPU: %d\n&quot;, p.multiProcessorCount * p.maxThreadsPerMultiProcessor);
+    }
+}</textarea></div>
+<p>Timing GPU work requires care: launches are asynchronous, the first launch pays one-off initialisation costs, and CPU timers measure the launch rather than the work. <strong>CUDA events</strong> are timestamps recorded in the GPU's own command stream:</p>
+<div class="code runnable" data-lang="cuda" data-mode="gpu"><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">scale</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">24</span><span class="p">;</span><span class="w">                       </span><span class="c1">// 16 M floats = 64 MiB</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMalloc</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMemset</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEvent_t</span><span class="w"> </span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="n">stop</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventCreate</span><span class="p">(</span><span class="o">&amp;</span><span class="n">start</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventCreate</span><span class="p">(</span><span class="o">&amp;</span><span class="n">stop</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">scale</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">255</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0f</span><span class="p">);</span><span class="w"> </span><span class="c1">// warm-up: the first launch pays initialisation costs</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventRecord</span><span class="p">(</span><span class="n">start</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">scale</span><span class="o">&lt;&lt;&lt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">255</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0f</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventRecord</span><span class="p">(</span><span class="n">stop</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventSynchronize</span><span class="p">(</span><span class="n">stop</span><span class="p">);</span><span class="w">                  </span><span class="c1">// wait until `stop` has actually happened</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaEventElapsedTime</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ms</span><span class="p">,</span><span class="w"> </span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="n">stop</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">10.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">);</span><span class="w"> </span><span class="c1">// each pass reads and writes every element</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%.3f ms per pass, %.0f GB/s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">ms</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">ms</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e9</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">x</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+__global__ void scale(float *x, int n, float s) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) x[i] *= s;
+}
+
+int main() {
+    const int n = 1 &lt;&lt; 24;                       // 16 M floats = 64 MiB
+    float *x;
+    cudaMalloc(&amp;x, n * sizeof(float));
+    cudaMemset(x, 0, n * sizeof(float));
+    cudaEvent_t start, stop;
+    cudaEventCreate(&amp;start);
+    cudaEventCreate(&amp;stop);
+    scale&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(x, n, 2.0f); // warm-up: the first launch pays initialisation costs
+    cudaEventRecord(start);
+    for (int r = 0; r &lt; 10; r++) scale&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(x, n, 2.0f);
+    cudaEventRecord(stop);
+    cudaEventSynchronize(stop);                  // wait until `stop` has actually happened
+    float ms = 0;
+    cudaEventElapsedTime(&amp;ms, start, stop);
+    double bytes = 10.0 * 2 * n * sizeof(float); // each pass reads and writes every element
+    printf(&quot;%.3f ms per pass, %.0f GB/s\n&quot;, ms / 10, bytes / (ms / 1000) / 1e9);
+    cudaFree(x);
+}</textarea></div>
+<p>This kernel does almost no arithmetic, so its speed is set by <strong>memory bandwidth</strong>: compare the GB/s you get with the GPU's specification. That idea — measure, then compare with a hardware limit — runs through the whole course.</p>
+<div class="quiz" data-qid="01-how-gpus-work-q9" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>Why do we time kernels with CUDA events rather than a CPU clock around the launch?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q9"><span class="opt-text">CPU clocks are inaccurate</span></label><label class="opt" data-correct="1"><input type="radio" name="01-how-gpus-work-q9"><span class="opt-text">Launches are asynchronous, so a CPU timer around the launch measures only the time to queue it; events are recorded when the GPU reaches them</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q9"><span class="opt-text">Events make the kernel faster</span></label><label class="opt" data-correct="0"><input type="radio" name="01-how-gpus-work-q9"><span class="opt-text">CPU timers can't measure milliseconds</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>A CPU timer works too if you call <code>cudaDeviceSynchronize()</code> before stopping it; events avoid that host round-trip.</p></div></div>
+<div class="quiz" data-qid="01-how-gpus-work-q10" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which practices make GPU timing measurements trustworthy?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q10"><span class="opt-text">Running a warm-up launch first</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q10"><span class="opt-text">Repeating the kernel several times and averaging</span></label><label class="opt" data-correct="1"><input type="checkbox" name="01-how-gpus-work-q10"><span class="opt-text">Waiting for the stop event before reading the time</span></label><label class="opt" data-correct="0"><input type="checkbox" name="01-how-gpus-work-q10"><span class="opt-text">Including <code>cudaMalloc</code> in the timed region</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Allocation is slow and usually done once; time the steady-state work you care about.</p></div></div>
+<div class="exercise" data-eid="01-how-gpus-work-ex5"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Choosing a launch configuration</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>int blocks_for(int n, int threads)</code> returning the smallest number of blocks of <code>threads</code> threads that covers <code>n</code> elements (0 for n = 0), and <code>void square_all(float *d, int n)</code>, which launches the kernel <code>square_k</code> (already written for you at the top) over <code>n</code> elements with 256 threads per block, waits for it, and does nothing when <code>n</code> is 0 (a launch with zero blocks is an error).</p></div><textarea class="ex-starter" hidden>__global__ void square_k(float *d, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) d[i] = d[i] * d[i];
+}
+
+int blocks_for(int n, int threads) {
+    return n / threads;
+}
+
+void square_all(float *d, int n) {
+    square_k&lt;&lt;&lt;blocks_for(n, 256), 256&gt;&gt;&gt;(d, n);
+    cudaDeviceSynchronize();
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    CHECK_INT(blocks_for(1000, 256), 4);
+    CHECK_INT(blocks_for(1024, 256), 4);
+    CHECK_INT(blocks_for(1025, 256), 5);
+    CHECK_INT(blocks_for(1, 128), 1);
+    CHECK_INT(blocks_for(0, 128), 0);
+    const int n = 777;
+    float *d;
+    cudaMallocManaged(&amp;d, n * sizeof(float));
+    for (int i = 0; i &lt; n; i++) d[i] = i;
+    square_all(d, n);
+    CHECK_DBL(d[776], 776.0 * 776.0, 1e-3);
+    square_all(d, 0);
+    CHECK_CUDA(cudaGetLastError());
+    cudaFree(d);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 7 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(blocks_for(1000, 256), 4);</code></li><li><code>CHECK_INT(blocks_for(1024, 256), 4);</code></li><li><code>CHECK_INT(blocks_for(1025, 256), 5);</code></li><li><code>CHECK_INT(blocks_for(1, 128), 1);</code></li><li><code>CHECK_INT(blocks_for(0, 128), 0);</code></li><li><code>CHECK_DBL(d[776], 776.0 * 776.0, 1e-3);</code></li><li><code>CHECK_CUDA(cudaGetLastError());</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_for</span><span class="p">(</span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_for</span><span class="p">(</span><span class="mi">1024</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_for</span><span class="p">(</span><span class="mi">1025</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_for</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_for</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">777</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">d</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">square_all</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="mi">776</span><span class="p">],</span><span class="w"> </span><span class="mf">776.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">776.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-3</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">square_all</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaGetLastError</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">d</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    CHECK_INT(blocks_for(1000, 256), 4);
+    CHECK_INT(blocks_for(1024, 256), 4);
+    CHECK_INT(blocks_for(1025, 256), 5);
+    CHECK_INT(blocks_for(1, 128), 1);
+    CHECK_INT(blocks_for(0, 128), 0);
+    const int n = 777;
+    float *d;
+    cudaMallocManaged(&amp;d, n * sizeof(float));
+    for (int i = 0; i &lt; n; i++) d[i] = i;
+    square_all(d, n);
+    CHECK_DBL(d[776], 776.0 * 776.0, 1e-3);
+    square_all(d, 0);
+    CHECK_CUDA(cudaGetLastError());
+    cudaFree(d);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">square_k</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">blocks_for</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">threads</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">threads</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">threads</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">void</span><span class="w"> </span><span class="n">square_all</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">square_k</span><span class="o">&lt;&lt;&lt;</span><span class="n">blocks_for</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">),</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__global__ void square_k(float *d, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) d[i] = d[i] * d[i];
+}
+
+int blocks_for(int n, int threads) {
+    return (n + threads - 1) / threads;
+}
+
+void square_all(float *d, int n) {
+    if (n == 0) return;
+    square_k&lt;&lt;&lt;blocks_for(n, 256), 256&gt;&gt;&gt;(d, n);
+    cudaDeviceSynchronize();
+}</textarea></div><ul>
+<li><strong>L1–L4</strong> The kernel you are launching, given.</li>
+<li><strong>L6–L8</strong> Integer ceiling division: adding <code>threads − 1</code> before dividing rounds up, so a partial last block is included. The starter's plain division dropped the last partial block, leaving the final elements unprocessed (here the last 9).</li>
+<li><strong>L10–L11</strong> A grid with zero blocks is an invalid configuration: the launch would fail with <code>cudaErrorInvalidConfiguration</code>, and the error would stay recorded and surface at the next error check. Skip the launch instead.</li>
+<li><strong>L12–L13</strong> Launch and wait, as before.</li>
+</ul></div></details></div>
+<h2 id="module-project-a-mandelbrot-renderer-on-the-gpu"><a class="anchor" href="#module-project-a-mandelbrot-renderer-on-the-gpu">#</a>Module project: a Mandelbrot renderer on the GPU</h2>
+<p><strong>Goal.</strong> Render the Mandelbrot set as ASCII art. Each character is a pixel; a pixel's value is the number of iterations of z ← z² + c (with c the pixel's position in the complex plane) before |z| exceeds 2, up to a maximum. Pixels are completely independent, so give <strong>each pixel its own GPU thread</strong>, which is the essence of data parallelism. Use a 1-D grid over all pixels, derive the pixel's row and column from its global index, check the result against a CPU version, and report how much work the GPU did.</p>
+<details class="answer"><summary>Full solution with line-by-line explanation</summary><div class="answer-body"><div class="code runnable" data-lang="cuda" data-mode=""><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdlib&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">72</span><span class="p">,</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">28</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_IT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span><span class="p">;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kr">__host__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">mandel</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">cy</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">it</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">MAX_IT</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">4.0f</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">float</span><span class="w"> </span><span class="n">xt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">cx</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">cy</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">xt</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">it</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">it</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kr">__host__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">pixel_to_c</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">col</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">cy</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="o">*</span><span class="n">cx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-2.2f</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3.0f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">W</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="o">*</span><span class="n">cy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-1.2f</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2.4f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">H</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">render</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">iters</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">H</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">W</span><span class="p">,</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">W</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">cy</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">pixel_to_c</span><span class="p">(</span><span class="n">col</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cy</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">iters</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mandel</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">cy</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">iters</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">iters</span><span class="p">,</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">threads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="n">blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">W</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">threads</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">threads</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">render</span><span class="o">&lt;&lt;&lt;</span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="n">threads</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">iters</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaError_t</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">cudaSuccess</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"CUDA error: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">cudaGetErrorString</span><span class="p">(</span><span class="n">err</span><span class="p">));</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">shades</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">" .:-=+*#%@"</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">mismatches</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">H</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">W</span><span class="p">;</span><span class="w"> </span><span class="n">col</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iters</span><span class="p">[</span><span class="n">row</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">col</span><span class="p">];</span>
+</span><span class="ln"><span class="w">            </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">it</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="kt">float</span><span class="w"> </span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">cy</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="n">pixel_to_c</span><span class="p">(</span><span class="n">col</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cy</span><span class="p">);</span>
+</span><span class="ln"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">mandel</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">cy</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">it</span><span class="p">)</span><span class="w"> </span><span class="n">mismatches</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="n">putchar</span><span class="p">(</span><span class="n">it</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">MAX_IT</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sc">'@'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">shades</span><span class="p">[</span><span class="n">it</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">9</span><span class="p">]);</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">putchar</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d pixels in %d blocks of %d threads; %lld iterations in total</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">blocks</span><span class="p">,</span><span class="w"> </span><span class="n">threads</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"CPU check: %d of %d pixels differ</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">mismatches</span><span class="p">,</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">H</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">iters</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">mismatches</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">50</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+#include &lt;cstdlib&gt;
+
+constexpr int W = 72, H = 28, MAX_IT = 200;
+
+__device__ __host__ int mandel(float cx, float cy) {
+    float x = 0.0f, y = 0.0f;
+    int it = 0;
+    while (it &lt; MAX_IT &amp;&amp; x * x + y * y &lt;= 4.0f) {
+        float xt = x * x - y * y + cx;
+        y = 2.0f * x * y + cy;
+        x = xt;
+        it++;
+    }
+    return it;
+}
+
+__device__ __host__ void pixel_to_c(int col, int row, float *cx, float *cy) {
+    *cx = -2.2f + 3.0f * col / (W - 1);
+    *cy = -1.2f + 2.4f * row / (H - 1);
+}
+
+__global__ void render(int *iters) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt;= W * H) return;
+    int row = i / W, col = i % W;
+    float cx, cy;
+    pixel_to_c(col, row, &amp;cx, &amp;cy);
+    iters[i] = mandel(cx, cy);
+}
+
+int main() {
+    int *iters;
+    cudaMallocManaged(&amp;iters, W * H * sizeof(int));
+    const int threads = 128, blocks = (W * H + threads - 1) / threads;
+    render&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(iters);
+    cudaError_t err = cudaDeviceSynchronize();
+    if (err != cudaSuccess) { printf(&quot;CUDA error: %s\n&quot;, cudaGetErrorString(err)); return 1; }
+
+    const char *shades = &quot; .:-=+*#%@&quot;;
+    long long total = 0;
+    int mismatches = 0;
+    for (int row = 0; row &lt; H; row++) {
+        for (int col = 0; col &lt; W; col++) {
+            int it = iters[row * W + col];
+            total += it;
+            float cx, cy;
+            pixel_to_c(col, row, &amp;cx, &amp;cy);
+            if (mandel(cx, cy) != it) mismatches++;
+            putchar(it == MAX_IT ? &#x27;@&#x27; : shades[it % 9]);
+        }
+        putchar(&#x27;\n&#x27;);
+    }
+    printf(&quot;%d pixels in %d blocks of %d threads; %lld iterations in total\n&quot;, W * H, blocks, threads, total);
+    printf(&quot;CPU check: %d of %d pixels differ\n&quot;, mismatches, W * H);
+    cudaFree(iters);
+    return mismatches &lt; W * H / 50 ? 0 : 1;
+}</textarea></div>
+<ul>
+<li><strong>L1–L4</strong> The image size and iteration cap as compile-time constants, visible to both host and device code.</li>
+<li><strong>L6–L16</strong> The escape-time iteration. <code>__device__ __host__</code> compiles the function for <strong>both</strong> processors, so the same code renders on the GPU and checks the result on the CPU. Iterate z ← z² + c using real and imaginary parts, stopping when |z|² &gt; 4 or at the cap.</li>
+<li><strong>L18–L21</strong> Map a pixel to a point of the complex plane: x from −2.2 to 0.8, y from −1.2 to 1.2. Also shared by host and device.</li>
+<li><strong>L23–L30</strong> The kernel: one thread per pixel. The global index is unravelled into row and column (division and remainder by the width). Threads past the last pixel return early: the same bounds check as before, written as an early exit.</li>
+<li><strong>L32–L38</strong> Unified memory for the result, enough 128-thread blocks to cover 72 × 28 = 2016 pixels (16 blocks), launch, and wait. <code>cudaDeviceSynchronize</code> also returns any error from the kernel.</li>
+<li><strong>L40–L53</strong> Back on the CPU: draw each pixel as a character (points inside the set, which never escape, are <code>@</code>), total the iterations, and recompute every pixel on the CPU to verify the GPU result.</li>
+<li><strong>L54–L58</strong> Report, and fail only if more than 2% of the pixels differ. A handful of boundary pixels may legitimately disagree: nvcc fuses <code>x * x - y * y + cx</code> into fused multiply-add instructions, which round once instead of twice. Near the edge of the set, that tiny difference can change the iteration count. (Module 23 covers floating point on the GPU.)</li>
+</ul>
+<p>Output:</p>
+<div class="code" data-lang="text" data-mode=""><div class="code-head"><span class="code-label">Output</span><span class="code-actions"></span></div><pre><code><span class="ln">...............:::::::::::------------------------------::::::::::::::::
+</span><span class="ln">.............::::::::--------------------=====+.#+++===-----::::::::::::
+</span><span class="ln">............::::::-------------------=======++****%##+=====----:::::::::
+</span><span class="ln">...........::::-------------------========++++#% -# #*+======-----::::::
+</span><span class="ln">..........:::-------------------========+++** %*#@-*#%*+++====------::::
+</span><span class="ln">.........::------------------========++****#%  @@@@@# #***+++===------::
+</span><span class="ln">........::-----------------======+++*%:+-  ==-#.@@@-*+:%:%##%**==-------
+</span><span class="ln">.......::---------------====++++++**#%:%@@-@@@@@@@@@@@@@:+-@=*#+==------
+</span><span class="ln">.......:------------===+++++++++***#.#**@@@@@@@@@@@@@@@@@@@@#%*++==-----
+</span><span class="ln">......:--------====++*.%##########% =-@@@@@@@@@@@@@@@@@@@@@@-:  +==-----
+</span><span class="ln">......----======++++*#%#-%:-:=-.  .*@@@@@@@@@@@@@@@@@@@@@@@@@@-#+===----
+</span><span class="ln">......-=======+++++*## :.@@@@@@@+=+@@@@@@@@@@@@@@@@@@@@@@@@@@@.#+===----
+</span><span class="ln">.....-======++***#%- .+%@@@@@@@@@@=@@@@@@@@@@@@@@@@@@@@@@@@@@@%*+====---
+</span><span class="ln">.....=++*# ###%%%::* @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@.%*++====---
+</span><span class="ln">.....=++*# ###%%%::* @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@.%*++====---
+</span><span class="ln">.....-======++***#%- .+%@@@@@@@@@@=@@@@@@@@@@@@@@@@@@@@@@@@@@@%*+====---
+</span><span class="ln">......-=======+++++*## :.@@@@@@@+=+@@@@@@@@@@@@@@@@@@@@@@@@@@@.#+===----
+</span><span class="ln">......----======++++*#%#-%:-:=-.  .*@@@@@@@@@@@@@@@@@@@@@@@@@@-#+===----
+</span><span class="ln">......:--------====++*.%##########% =-@@@@@@@@@@@@@@@@@@@@@@-:  +==-----
+</span><span class="ln">.......:------------===+++++++++***#.#**@@@@@@@@@@@@@@@@@@@@#%*++==-----
+</span><span class="ln">.......::---------------====++++++**#%:*@@-@@@@@@@@@@@@@:+-@=*#+==------
+</span><span class="ln">........::-----------------======+++*%:+-  ==-#.@@@-*+:%:%##%**==-------
+</span><span class="ln">.........::------------------========++****#%  @@@@@# #***+++===------::
+</span><span class="ln">..........:::-------------------========+++** %*#@-*#%*+++====------::::
+</span><span class="ln">...........::::-------------------========++++#% -# #*+======-----::::::
+</span><span class="ln">............::::::-------------------=======++****%##+=====----:::::::::
+</span><span class="ln">.............::::::::--------------------=====+.#+++===-----::::::::::::
+</span><span class="ln">...............:::::::::::------------------------------::::::::::::::::
+</span><span class="ln">2016 pixels in 16 blocks of 128 threads; 89682 iterations in total
+</span><span class="ln">CPU check: 0 of 2016 pixels differ
+</span></code></pre><textarea class="raw" hidden>...............:::::::::::------------------------------::::::::::::::::
+.............::::::::--------------------=====+.#+++===-----::::::::::::
+............::::::-------------------=======++****%##+=====----:::::::::
+...........::::-------------------========++++#% -# #*+======-----::::::
+..........:::-------------------========+++** %*#@-*#%*+++====------::::
+.........::------------------========++****#%  @@@@@# #***+++===------::
+........::-----------------======+++*%:+-  ==-#.@@@-*+:%:%##%**==-------
+.......::---------------====++++++**#%:%@@-@@@@@@@@@@@@@:+-@=*#+==------
+.......:------------===+++++++++***#.#**@@@@@@@@@@@@@@@@@@@@#%*++==-----
+......:--------====++*.%##########% =-@@@@@@@@@@@@@@@@@@@@@@-:  +==-----
+......----======++++*#%#-%:-:=-.  .*@@@@@@@@@@@@@@@@@@@@@@@@@@-#+===----
+......-=======+++++*## :.@@@@@@@+=+@@@@@@@@@@@@@@@@@@@@@@@@@@@.#+===----
+.....-======++***#%- .+%@@@@@@@@@@=@@@@@@@@@@@@@@@@@@@@@@@@@@@%*+====---
+.....=++*# ###%%%::* @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@.%*++====---
+.....=++*# ###%%%::* @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@.%*++====---
+.....-======++***#%- .+%@@@@@@@@@@=@@@@@@@@@@@@@@@@@@@@@@@@@@@%*+====---
+......-=======+++++*## :.@@@@@@@+=+@@@@@@@@@@@@@@@@@@@@@@@@@@@.#+===----
+......----======++++*#%#-%:-:=-.  .*@@@@@@@@@@@@@@@@@@@@@@@@@@-#+===----
+......:--------====++*.%##########% =-@@@@@@@@@@@@@@@@@@@@@@-:  +==-----
+.......:------------===+++++++++***#.#**@@@@@@@@@@@@@@@@@@@@#%*++==-----
+.......::---------------====++++++**#%:*@@-@@@@@@@@@@@@@:+-@=*#+==------
+........::-----------------======+++*%:+-  ==-#.@@@-*+:%:%##%**==-------
+.........::------------------========++****#%  @@@@@# #***+++===------::
+..........:::-------------------========+++** %*#@-*#%*+++====------::::
+...........::::-------------------========++++#% -# #*+======-----::::::
+............::::::-------------------=======++****%##+=====----:::::::::
+.............::::::::--------------------=====+.#+++===-----::::::::::::
+...............:::::::::::------------------------------::::::::::::::::
+2016 pixels in 16 blocks of 128 threads; 89682 iterations in total
+CPU check: 0 of 2016 pixels differ</textarea></div>
+<p>On a real GPU your picture and totals may differ in a few characters, for the FMA reason above. Pixels near the boundary of the set take up to 200 iterations, while those far outside escape after one or two. So threads of the same warp do very different amounts of work. This <strong>load imbalance</strong> and <strong>warp divergence</strong> reappear in Module 6.</p></div></details>
+  <div class="module-done"><button class="btn" id="mark-done" data-mod="01-how-gpus-work">Mark module as completed ✓</button></div>
+  <nav class="prevnext"><span></span><a class="next" href="../progress.html">See your progress →</a></nav>
+</article></main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../assets/search-index.js" defer></script>
+<script src="../assets/memviz.js" defer></script>
+<script src="../assets/widgets.js" defer></script>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

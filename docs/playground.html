@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground · CUDA Mastery</title>
+<meta name="description" content="An interactive C programming course from beginner to systems level, with tutorials, diagrams and step-by-step memory visualizations, single- and multiple-answer quizzes and an auto-graded exercise for every concept, and an ambitious project after every module, all with line-by-line solutions. Readers compile and run C in the browser. Similar to an online textbook or tutorial site.">
+<meta name="description" content="Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
+<script>try{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+
+</head>
+<body data-page="playground" data-root="">
+<div class="progress-bar" id="readbar"></div>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" aria-label="Open navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">CU</span> <span>CUDA Mastery</span></a>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search the course…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <nav class="top-links">
+    <a href="playground.html">Playground</a>
+    <a href="arena.html">Practice Arena</a>
+    <a href="progress.html">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class=""><a href="modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li></ol><div class="side-foot"><a href="index.html#plan">Study plan</a> · <a href="cheatsheet.html">Cheat sheet</a></div></aside>
+  <main class="content" id="main">
+<h1>Playground</h1>
+<p class="lede">Write any CUDA C++ program here and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to compile it with nvcc
+and run it on an NVIDIA GPU (via Compiler Explorer). Your code is saved in this browser.</p>
+<div class="code runnable playground" data-lang="cuda" data-mode="" id="pg">
+<div class="code-head"><span class="code-label">CUDA C++ · playground</span><span class="code-actions"></span></div>
+<pre><code></code></pre>
+<textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+__global__ void square(int *v, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;   // this thread's global index
+    if (i &lt; n) v[i] = v[i] * v[i];
+}
+
+int main() {
+    const int n = 10;
+    int *v;
+    cudaMallocManaged(&amp;v, n * sizeof(int));          // memory visible to CPU and GPU
+    for (int i = 0; i &lt; n; i++) v[i] = i;
+    square&lt;&lt;&lt;1, 32&gt;&gt;&gt;(v, n);                          // 1 block of 32 threads
+    cudaDeviceSynchronize();                          // wait for the GPU
+    for (int i = 0; i &lt; n; i++) printf("%d ", v[i]);
+    printf("\n");
+    cudaFree(v);
+}</textarea>
+</div>
+<h3>Examples to load</h3><div class="examples" id="pg-examples"></div>
+<h3>Interactive tools</h3>
+<div class="widget" data-widget="threadmap" data-args=""></div>
+<div class="widget" data-widget="coalesce" data-args=""></div>
+<div class="widget" data-widget="banks" data-args=""></div>
+<div class="widget" data-widget="occupancy" data-args=""></div>
+<div class="widget" data-widget="roofline" data-args=""></div>
+<div class="widget" data-widget="floatbits" data-args=""></div>
+</main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="assets/search-index.js" defer></script>
+<script src="assets/memviz.js" defer></script>
+<script src="assets/widgets.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
