@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU Architecture: SMs, Warps, Divergence and Occupancy · CUDA Mastery</title>
+<meta name="description" content="An interactive C programming course from beginner to systems level, with tutorials, diagrams and step-by-step memory visualizations, single- and multiple-answer quizzes and an auto-graded exercise for every concept, and an ambitious project after every module, all with line-by-line solutions. Readers compile and run C in the browser. Similar to an online textbook or tutorial site.">
+<meta name="description" content="Learn GPU programming with CUDA, from your first kernel to research-grade performance: threads, the memory hierarchy, parallel algorithms and optimisation">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
+<script>try{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+
+</head>
+<body data-page="module" data-root="../">
+<div class="progress-bar" id="readbar"></div>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" aria-label="Open navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">CU</span> <span>CUDA Mastery</span></a>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search the course…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <nav class="top-links">
+    <a href="../playground.html">Playground</a>
+    <a href="../arena.html">Practice Arena</a>
+    <a href="../progress.html">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class=""><a href="../modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li><li class=""><a href="../modules/02-threads-blocks-grids.html" data-mod="02-threads-blocks-grids"><span class="mnum">2</span><span class="mtitle">Threads, Blocks and Grids in 1-D, 2-D and 3-D</span><span class="mprog" data-mod="02-threads-blocks-grids"></span></a></li><li class=""><a href="../modules/03-memory-and-data-movement.html" data-mod="03-memory-and-data-movement"><span class="mnum">3</span><span class="mtitle">Memory Management and Data Movement</span><span class="mprog" data-mod="03-memory-and-data-movement"></span></a></li><li class=""><a href="../modules/04-errors-debugging-testing.html" data-mod="04-errors-debugging-testing"><span class="mnum">4</span><span class="mtitle">Error Handling, Debugging and Testing</span><span class="mprog" data-mod="04-errors-debugging-testing"></span></a></li><li class=""><a href="../modules/05-cpp-for-cuda.html" data-mod="05-cpp-for-cuda"><span class="mnum">5</span><span class="mtitle">Modern C++ for CUDA</span><span class="mprog" data-mod="05-cpp-for-cuda"></span></a></li><li class="side-part">Part II · The GPU Execution and Memory Model ★</li><li class="active"><a href="../modules/06-gpu-architecture.html" data-mod="06-gpu-architecture"><span class="mnum">6</span><span class="mtitle">GPU Architecture: SMs, Warps, Divergence and Occupancy</span><span class="mprog" data-mod="06-gpu-architecture"></span></a></li></ol><div class="side-foot"><a href="../index.html#plan">Study plan</a> · <a href="../cheatsheet.html">Cheat sheet</a></div></aside>
+  <main class="content" id="main">
+<article class="module" data-module="06-gpu-architecture">
+  <div class="module-hero">
+    <div class="kicker">Module 06 <span class="pill focus">★★★ Core</span><span class="pill">⏱ 12 h</span><span class="pill">12 quizzes</span><span class="pill">5 exercises</span><span class="pill">0 memory diagrams</span></div>
+    <h1>GPU Architecture: SMs, Warps, Divergence and Occupancy</h1>
+    <p class="lede">What the hardware actually does with your threads. The streaming multiprocessor (SM) and its warp schedulers, CUDA cores, special-function units, tensor cores, register file and shared memory; how blocks are assigned to SMs and why their order is unspecified; warps and the SIMT model, with lanes, active masks and independent thread scheduling; branch divergence and how to avoid it; latency hiding through massive multithreading and Little&#x27;s law; occupancy, its resource limits and when it does and doesn&#x27;t matter; and waves and tail effects. Project: a cycle-level simulator of an SM&#x27;s warp schedulers showing how occupancy hides memory latency, and how divergence and instruction-level parallelism change throughput.</p>
+    <div class="mod-score" data-mod="06-gpu-architecture"></div>
+  </div>
+  <details class="toc" open><summary>In this module</summary><ol><li><a href="#6-1-the-streaming-multiprocessor">6.1 The streaming multiprocessor</a></li><li><a href="#6-2-warps-and-simt">6.2 Warps and SIMT</a></li><li><a href="#6-3-branch-divergence">6.3 Branch divergence</a></li><li><a href="#6-4-latency-hiding">6.4 Latency hiding</a></li><li><a href="#6-5-occupancy">6.5 Occupancy</a></li><li><a href="#6-6-waves-and-the-tail-effect">6.6 Waves and the tail effect</a></li><li><a href="#module-project-an-sm-simulator">Module project: an SM simulator</a></li></ol></details>
+  <p>The first modules treated the GPU as "a lot of threads". To write fast kernels, you need a more accurate picture. This module opens the box. Every performance rule in the rest of the course follows from what you'll learn here.</p>
+<h2 id="6-1-the-streaming-multiprocessor"><a class="anchor" href="#6-1-the-streaming-multiprocessor">#</a>6.1 The streaming multiprocessor</h2>
+<p>A GPU is an array of <strong>streaming multiprocessors</strong> (SMs) sharing an L2 cache and DRAM. The T4 that runs this course's examples has 40 SMs, an A100 has 108, an H100 has 132. Each SM is a self-contained processor:</p>
+<p><svg viewBox="0 0 720 330" class="figure" role="img" aria-label="Diagram of a streaming multiprocessor">
+<rect x="10" y="10" width="700" height="310" rx="12" fill="none" stroke="currentColor" stroke-opacity=".4"/>
+<text x="24" y="34" font-weight="700" fill="currentColor">Streaming multiprocessor (SM)</text>
+<g font-size="12" fill="currentColor">
+<g transform="translate(24,48)">
+<rect width="160" height="190" rx="8" fill="#76b900" fill-opacity=".12" stroke="#76b900"/>
+<text x="10" y="20" font-weight="700">Partition 0</text>
+<text x="10" y="42">warp scheduler + dispatch</text>
+<text x="10" y="62">register file 64 KB</text>
+<rect x="10" y="74" width="140" height="40" rx="4" fill="#4c8bf5" fill-opacity=".3"/><text x="18" y="98">16–32 FP32 / INT32 cores</text>
+<rect x="10" y="120" width="68" height="28" rx="4" fill="#f5a623" fill-opacity=".35"/><text x="16" y="138">tensor core</text>
+<rect x="82" y="120" width="68" height="28" rx="4" fill="#d0021b" fill-opacity=".25"/><text x="96" y="138">SFU, LD/ST</text>
+<text x="10" y="172">holds up to 8–16 warps</text>
+</g>
+<g transform="translate(194,48)"><rect width="160" height="190" rx="8" fill="#76b900" fill-opacity=".12" stroke="#76b900"/><text x="10" y="20" font-weight="700">Partition 1</text><text x="10" y="100">(identical)</text></g>
+<g transform="translate(364,48)"><rect width="160" height="190" rx="8" fill="#76b900" fill-opacity=".12" stroke="#76b900"/><text x="10" y="20" font-weight="700">Partition 2</text><text x="10" y="100">(identical)</text></g>
+<g transform="translate(534,48)"><rect width="160" height="190" rx="8" fill="#76b900" fill-opacity=".12" stroke="#76b900"/><text x="10" y="20" font-weight="700">Partition 3</text><text x="10" y="100">(identical)</text></g>
+<rect x="24" y="250" width="670" height="56" rx="8" fill="#9b59b6" fill-opacity=".18" stroke="#9b59b6"/>
+<text x="36" y="272" font-weight="700">L1 data cache / shared memory (unified, 96–256 KB)</text>
+<text x="36" y="292">+ texture units, constant cache, instruction cache</text>
+</g>
+</svg></p>
+<ul>
+<li><strong>Four partitions (sub-cores)</strong>, each with its own warp scheduler, register file slice and execution units. A warp is assigned to one partition for its whole life.</li>
+<li><strong>Execution units</strong>: FP32/INT32 "CUDA cores", FP64 units (many on data-centre parts, few on gaming parts), special function units (SFU) for <code>sinf</code>, <code>expf</code>, <code>rsqrtf</code>, load/store units, and tensor cores for matrix multiply-accumulate.</li>
+<li><strong>Register file</strong>: 64 K 32-bit registers per SM (256 KB), the largest and fastest memory on the chip, partitioned among resident threads.</li>
+<li><strong>Unified L1/shared memory</strong>: a configurable split between hardware-managed cache and programmer-managed shared memory.</li>
+</ul>
+<p>How a launch maps onto this hardware:</p>
+<ol>
+<li>The grid's blocks are queued. A <strong>block scheduler</strong> places each block on an SM that has enough free resources (threads, registers, shared memory, block slots). A block <strong>never migrates</strong>: it stays on its SM until all of its threads finish.</li>
+<li>Several blocks can be <strong>resident</strong> on one SM at once, up to the hardware limits (§6.5).</li>
+<li>When a block finishes, the next queued block takes its place.</li>
+<li><strong>Block order is unspecified.</strong> Block 7 may run before block 0, on a different SM, or simultaneously. Correct kernels never depend on the order of blocks or on one block waiting for another (except with cooperative launches, Module 22).</li>
+</ol>
+<div class="quiz" data-qid="06-gpu-architecture-q1" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>Which statement about thread blocks is guaranteed?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q1"><span class="opt-text">Block 0 finishes before block 1 starts</span></label><label class="opt" data-correct="1"><input type="radio" name="06-gpu-architecture-q1"><span class="opt-text">All threads of one block run on the same SM, which it never leaves</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q1"><span class="opt-text">Each SM runs exactly one block</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q1"><span class="opt-text">Blocks run in the order of <code>blockIdx.x</code></span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Residency is per SM, which is why threads of a block can share memory and synchronise, while threads of different blocks cannot.</p></div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q2" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which resources does an SM divide among its resident blocks?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q2"><span class="opt-text">The register file</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q2"><span class="opt-text">Shared memory</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q2"><span class="opt-text">Thread and warp slots</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q2"><span class="opt-text">The global memory of the GPU</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Global memory is device-wide; the other three are per-SM and cap how many blocks fit at once.</p></div></div>
+<h2 id="6-2-warps-and-simt"><a class="anchor" href="#6-2-warps-and-simt">#</a>6.2 Warps and SIMT</h2>
+<p>The SM doesn't schedule individual threads. It schedules <strong>warps</strong>: groups of 32 threads with consecutive IDs within a block. Threads 0–31 of a block form warp 0, threads 32–63 warp 1, and so on. For 2-D and 3-D blocks, the linear thread index <code>tid = threadIdx.x + threadIdx.y·blockDim.x + threadIdx.z·blockDim.x·blockDim.y</code> decides the warp, so x varies fastest.</p>
+<p>Each cycle, a warp scheduler picks one <strong>eligible</strong> warp and issues its next instruction <strong>for all 32 lanes at once</strong>. NVIDIA calls this <strong>SIMT</strong>: single instruction, multiple threads. It looks like each thread runs its own program, but the hardware executes a warp in lockstep where it can.</p>
+<p>Consequences:</p>
+<ul>
+<li><strong>Block sizes should be multiples of 32.</strong> A 100-thread block occupies four warps, the last with only 4 of 32 lanes active, wasting 28% of the execution slots.</li>
+<li>The <strong>lane</strong> is a thread's position within its warp: <code>threadIdx.x % 32</code> for 1-D blocks. Warp-level primitives (Module 11) exchange data between lanes.</li>
+<li>Since Volta (CC 7.0), threads have <strong>independent thread scheduling</strong>: each has its own program counter, and diverged threads can interleave. Code must not assume that a warp's threads move in lockstep; explicit <code>__syncwarp()</code> or <code>*_sync</code> primitives provide that guarantee.</li>
+</ul>
+<div class="widget" data-widget="threadmap" data-args="n=96 block=64"><div class="widget-loading muted">Loading interactive widget…</div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q3" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>A 2-D block is 16 × 8 threads. Which warp contains the thread with <code>threadIdx = (5, 3)</code>?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q3"><span class="opt-text">Warp 0</span></label><label class="opt" data-correct="1"><input type="radio" name="06-gpu-architecture-q3"><span class="opt-text">Warp 1</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q3"><span class="opt-text">Warp 3</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q3"><span class="opt-text">Warp 5</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Linear index = 5 + 3·16 = 53, and 53 / 32 = 1.</p></div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q4" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Why should the block size be a multiple of 32?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q4"><span class="opt-text">Warps are always 32 lanes; a partial warp wastes the unused lanes</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q4"><span class="opt-text">Wasted lanes still occupy scheduler issue slots</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q4"><span class="opt-text">Other sizes fail to launch</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q4"><span class="opt-text">It guarantees memory coalescing</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Other sizes launch fine — they just waste hardware.</p></div></div>
+<div class="exercise" data-eid="06-gpu-architecture-ex1"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Lanes and warps in 2-D blocks</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>__device__ int linear_tid()</code> (the thread's linear index within its block, for 1-, 2- or 3-D blocks), and a kernel <code>warp_info(int *warp, int *lane)</code> that stores, for every thread at index <code>linear_tid() + blockIdx.x * threads_per_block</code>, its warp number within the block and its lane.</p></div><textarea class="ex-starter" hidden>__device__ int linear_tid() {
+    return threadIdx.x;
+}
+
+__global__ void warp_info(int *warp, int *lane) {
+    int t = linear_tid();
+    int per_block = blockDim.x * blockDim.y * blockDim.z;
+    int g = blockIdx.x * per_block + t;
+    warp[g] = t / 32;
+    lane[g] = t % 32;
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    int *w, *l;
+    cudaMallocManaged(&amp;w, 2 * 128 * sizeof(int));
+    cudaMallocManaged(&amp;l, 2 * 128 * sizeof(int));
+    for (int i = 0; i &lt; 256; i++) w[i] = l[i] = -1;
+    warp_info&lt;&lt;&lt;2, dim3(16, 8)&gt;&gt;&gt;(w, l);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(w[53], 1);                   // thread (5,3) of block 0
+    CHECK_INT(l[53], 21);
+    CHECK_INT(w[128 + 127], 3);            // last thread of block 1
+    CHECK_INT(l[128 + 127], 31);
+    int missing = 0;
+    for (int i = 0; i &lt; 256; i++) missing += (w[i] &lt; 0);
+    CHECK_INT(missing, 0);                 // every slot written exactly by its thread
+    warp_info&lt;&lt;&lt;1, dim3(4, 4, 4)&gt;&gt;&gt;(w, l);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(w[63], 1);
+    CHECK_INT(l[40], 8);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 9 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(w[53], 1);                   // thread (5,3) of block 0</code></li><li><code>CHECK_INT(l[53], 21);</code></li><li><code>CHECK_INT(w[128 + 127], 3);            // last thread of block 1</code></li><li><code>CHECK_INT(l[128 + 127], 31);</code></li><li><code>CHECK_INT(missing, 0);                 // every slot written exactly by its thread</code></li><li><code>CHECK_CUDA(cudaDeviceSynchronize());</code></li><li><code>CHECK_INT(w[63], 1);</code></li><li><code>CHECK_INT(l[40], 8);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">l</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">128</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">l</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">128</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">w</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">l</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">warp_info</span><span class="o">&lt;&lt;&lt;</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="kt">dim3</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">l</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="mi">53</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">                   </span><span class="c1">// thread (5,3) of block 0</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">l</span><span class="p">[</span><span class="mi">53</span><span class="p">],</span><span class="w"> </span><span class="mi">21</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="mi">128</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">127</span><span class="p">],</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span><span class="w">            </span><span class="c1">// last thread of block 1</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">l</span><span class="p">[</span><span class="mi">128</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">127</span><span class="p">],</span><span class="w"> </span><span class="mi">31</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">missing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">missing</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">missing</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">                 </span><span class="c1">// every slot written exactly by its thread</span>
+</span><span class="ln"><span class="w">    </span><span class="n">warp_info</span><span class="o">&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="kt">dim3</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">l</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_CUDA</span><span class="p">(</span><span class="n">cudaDeviceSynchronize</span><span class="p">());</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="mi">63</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">l</span><span class="p">[</span><span class="mi">40</span><span class="p">],</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    int *w, *l;
+    cudaMallocManaged(&amp;w, 2 * 128 * sizeof(int));
+    cudaMallocManaged(&amp;l, 2 * 128 * sizeof(int));
+    for (int i = 0; i &lt; 256; i++) w[i] = l[i] = -1;
+    warp_info&lt;&lt;&lt;2, dim3(16, 8)&gt;&gt;&gt;(w, l);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(w[53], 1);                   // thread (5,3) of block 0
+    CHECK_INT(l[53], 21);
+    CHECK_INT(w[128 + 127], 3);            // last thread of block 1
+    CHECK_INT(l[128 + 127], 31);
+    int missing = 0;
+    for (int i = 0; i &lt; 256; i++) missing += (w[i] &lt; 0);
+    CHECK_INT(missing, 0);                 // every slot written exactly by its thread
+    warp_info&lt;&lt;&lt;1, dim3(4, 4, 4)&gt;&gt;&gt;(w, l);
+    CHECK_CUDA(cudaDeviceSynchronize());
+    CHECK_INT(w[63], 1);
+    CHECK_INT(l[40], 8);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">linear_tid</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">y</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">warp_info</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">warp</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">lane</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">linear_tid</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">per_block</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">z</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">per_block</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">warp</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">lane</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__device__ int linear_tid() {
+    return threadIdx.x + threadIdx.y * blockDim.x + threadIdx.z * blockDim.x * blockDim.y;
+}
+
+__global__ void warp_info(int *warp, int *lane) {
+    int t = linear_tid();
+    int per_block = blockDim.x * blockDim.y * blockDim.z;
+    int g = blockIdx.x * per_block + t;
+    warp[g] = t / 32;
+    lane[g] = t % 32;
+}</textarea></div><ul>
+<li><strong>L1–L3</strong> x varies fastest, then y, then z: the same row-major linearisation used for 2-D and 3-D arrays. The starter ignored y and z, so in a 16 × 8 block, the 8 threads with the same <code>threadIdx.x</code> all claimed the same slot.</li>
+<li><strong>L7–L10</strong> Warp = linear index / 32, lane = linear index % 32. These are the only definitions the hardware uses: a warp may span several rows of a 2-D block (two 16-wide rows here).</li>
+</ul></div></details></div>
+<h2 id="6-3-branch-divergence"><a class="anchor" href="#6-3-branch-divergence">#</a>6.3 Branch divergence</h2>
+<p>When the threads of a warp take different paths at a branch, the warp executes <strong>both</strong> paths one after the other, each with only the threads that took it enabled (the <strong>active mask</strong>). This is <strong>divergence</strong>:</p>
+<div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w">      </span><span class="c1">// half the lanes of every warp</span>
+</span><span class="ln"><span class="w">    </span><span class="n">a</span><span class="p">();</span><span class="w">                        </span><span class="c1">// runs with 16 lanes active, 16 idle</span>
+</span><span class="ln"><span class="k">else</span>
+</span><span class="ln"><span class="w">    </span><span class="n">b</span><span class="p">();</span><span class="w">                        </span><span class="c1">// then this, with the other 16</span>
+</span><span class="ln"><span class="c1">// the warp reconverges here</span>
+</span></code></pre><textarea class="raw" hidden>if (threadIdx.x % 2 == 0)      // half the lanes of every warp
+    a();                        // runs with 16 lanes active, 16 idle
+else
+    b();                        // then this, with the other 16
+// the warp reconverges here</textarea></div>
+<p>The warp spends time(a) + time(b), and each path runs at half efficiency. Rules of thumb:</p>
+<ul>
+<li>Divergence costs only <strong>within</strong> a warp. If the condition is the same for all 32 lanes (warp-uniform), only one path runs. <code>if (threadIdx.x / 32 % 2 == 0)</code> costs nothing.</li>
+<li>Short branches become <strong>predicated</strong> instructions (both computed, one discarded), which is often cheap.</li>
+<li>Divergence is expensive when the branches are long and unbalanced, in data-dependent loops (<code>while (x &gt; eps)</code> where lanes need different iteration counts), and in recursive or irregular algorithms.</li>
+<li>The bounds check <code>if (i &lt; n)</code> diverges only in the last warp. It's harmless.</li>
+</ul>
+<p>Fixes: reorganise work so that each warp sees uniform conditions (sort or bin items by type first); replace branches with arithmetic (<code>y = c ? a : b</code>, <code>fminf</code>); split one kernel with very different paths into several kernels.</p>
+<p>On the T4, this kernel times a branch that depends on the lane against one that depends on the warp (<code>clock64()</code> reads the SM's cycle counter):</p>
+<div class="code runnable" data-lang="cuda" data-mode="gpu"><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">__device__</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">work</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">iters</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iters</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sinf</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1.0001f</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.5f</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">BY_WARP</span><span class="o">&gt;</span>
+</span><span class="ln"><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">branchy</span><span class="p">(</span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="o">*</span><span class="n">cycles</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">cond</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BY_WARP</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">((</span><span class="n">t</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clock64</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cond</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">work</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">2000</span><span class="p">);</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">work</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2000</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">stop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clock64</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="n">t</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="n">cycles</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stop</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="o">*</span><span class="n">c</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">float</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaMallocManaged</span><span class="p">(</span><span class="o">&amp;</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="p">));</span>
+</span><span class="ln"><span class="w">    </span><span class="n">branchy</span><span class="o">&lt;</span><span class="nb">false</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span><span class="w"> </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"condition differs within each warp: %lld cycles</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">branchy</span><span class="o">&lt;</span><span class="nb">true</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span><span class="w"> </span><span class="n">cudaDeviceSynchronize</span><span class="p">();</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"condition uniform per warp:         %lld cycles</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">out</span><span class="p">);</span><span class="w"> </span><span class="n">cudaFree</span><span class="p">(</span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+
+__device__ float work(float x, int iters) {
+    for (int k = 0; k &lt; iters; k++) x = sinf(x) * 1.0001f + 0.5f;
+    return x;
+}
+
+template &lt;bool BY_WARP&gt;
+__global__ void branchy(float *out, long long *cycles) {
+    int t = threadIdx.x;
+    bool cond = BY_WARP ? ((t / 32) % 2 == 0) : (t % 2 == 0);
+    long long start = clock64();
+    float x = t;
+    if (cond) x = work(x, 2000); else x = work(x + 1, 2000);
+    long long stop = clock64();
+    out[t] = x;
+    if (t == 0) *cycles = stop - start;
+}
+
+int main() {
+    float *out; long long *c;
+    cudaMallocManaged(&amp;out, 64 * sizeof(float));
+    cudaMallocManaged(&amp;c, sizeof(long long));
+    branchy&lt;false&gt;&lt;&lt;&lt;1, 64&gt;&gt;&gt;(out, c); cudaDeviceSynchronize();
+    printf(&quot;condition differs within each warp: %lld cycles\n&quot;, *c);
+    branchy&lt;true&gt;&lt;&lt;&lt;1, 64&gt;&gt;&gt;(out, c); cudaDeviceSynchronize();
+    printf(&quot;condition uniform per warp:         %lld cycles\n&quot;, *c);
+    cudaFree(out); cudaFree(c);
+}</textarea></div>
+<p>Expect the divergent version to take about twice as long: every warp executes both 2000-iteration loops.</p>
+<div class="quiz" data-qid="06-gpu-architecture-q5" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>In which branch do the 32 threads of each warp <strong>not</strong> diverge (block size 256)?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q5"><span class="opt-text"><code>if (threadIdx.x % 2)</code></span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q5"><span class="opt-text"><code>if (threadIdx.x &lt; 100)</code></span></label><label class="opt" data-correct="1"><input type="radio" name="06-gpu-architecture-q5"><span class="opt-text"><code>if ((threadIdx.x / 32) % 2 == 0)</code></span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q5"><span class="opt-text"><code>if (data[threadIdx.x] &gt; 0)</code> for random data</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Warp-uniform conditions depend only on <code>threadIdx.x / 32</code> (and block-wide values).</p></div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q6" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which statements about divergence are true?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q6"><span class="opt-text">A divergent warp executes each taken path in turn with some lanes masked off</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q6"><span class="opt-text">Different warps taking different paths costs nothing extra</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q6"><span class="opt-text">Short <code>if</code>s may be compiled to predicated instructions</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q6"><span class="opt-text">Divergence makes results incorrect</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Divergence is a performance issue, never a correctness one.</p></div></div>
+<div class="exercise" data-eid="06-gpu-architecture-ex2"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Make the work warp-uniform</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>A kernel processes elements of two kinds: even indices need the "heavy" routine, odd indices the "light" one. With the natural mapping (thread t → element t), every warp diverges. Write <code>__host__ __device__ int element_for(int t)</code>, which maps threads to elements so that <strong>all 32 threads of a warp get elements of the same parity</strong>, while every element in <code>0..n−1</code> is still handled by exactly one thread. Assume <code>n</code> is a multiple of 64. (Hint: think in pairs of warps.)</p></div><textarea class="ex-starter" hidden>__host__ __device__ int element_for(int t) {
+    return t;
+}</textarea><textarea class="ex-tests" hidden>#include &lt;vector&gt;
+int main() {
+    const int n = 4096;
+    std::vector&lt;int&gt; seen(n, 0);
+    for (int t = 0; t &lt; n; t++) {
+        int e = element_for(t);
+        CHECK(e &gt;= 0 &amp;&amp; e &lt; n);
+        if (e &gt;= 0 &amp;&amp; e &lt; n) seen[e]++;
+    }
+    int bad = 0;
+    for (int e = 0; e &lt; n; e++) bad += seen[e] != 1;
+    CHECK_INT(bad, 0);                                  // a bijection
+    int mixed = 0;
+    for (int w = 0; w &lt; n / 32; w++) {
+        int p = element_for(w * 32) % 2;
+        for (int l = 1; l &lt; 32; l++) mixed += element_for(w * 32 + l) % 2 != p;
+    }
+    CHECK_INT(mixed, 0);                                // every warp has one parity
+    CHECK_INT(element_for(0), 0);
+    CHECK_INT(element_for(32), 1);
+    CHECK_INT(element_for(33), 3);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 6 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK(e &gt;= 0 &amp;&amp; e &lt; n);</code></li><li><code>CHECK_INT(bad, 0);                                  // a bijection</code></li><li><code>CHECK_INT(mixed, 0);                                // every warp has one parity</code></li><li><code>CHECK_INT(element_for(0), 0);</code></li><li><code>CHECK_INT(element_for(32), 1);</code></li><li><code>CHECK_INT(element_for(33), 3);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">seen</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">t</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">element_for</span><span class="p">(</span><span class="n">t</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">CHECK</span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">seen</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">seen</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">                                  </span><span class="c1">// a bijection</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">mixed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">w</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">element_for</span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">32</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">l</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">mixed</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">element_for</span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">32</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">l</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">p</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">mixed</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">                                </span><span class="c1">// every warp has one parity</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">element_for</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">element_for</span><span class="p">(</span><span class="mi">32</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">element_for</span><span class="p">(</span><span class="mi">33</span><span class="p">),</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;vector&gt;
+int main() {
+    const int n = 4096;
+    std::vector&lt;int&gt; seen(n, 0);
+    for (int t = 0; t &lt; n; t++) {
+        int e = element_for(t);
+        CHECK(e &gt;= 0 &amp;&amp; e &lt; n);
+        if (e &gt;= 0 &amp;&amp; e &lt; n) seen[e]++;
+    }
+    int bad = 0;
+    for (int e = 0; e &lt; n; e++) bad += seen[e] != 1;
+    CHECK_INT(bad, 0);                                  // a bijection
+    int mixed = 0;
+    for (int w = 0; w &lt; n / 32; w++) {
+        int p = element_for(w * 32) % 2;
+        for (int l = 1; l &lt; 32; l++) mixed += element_for(w * 32 + l) % 2 != p;
+    }
+    CHECK_INT(mixed, 0);                                // every warp has one parity
+    CHECK_INT(element_for(0), 0);
+    CHECK_INT(element_for(32), 1);
+    CHECK_INT(element_for(33), 3);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kr">__host__</span><span class="w"> </span><span class="kt">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">element_for</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">pair</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">parity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">pair</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">parity</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>__host__ __device__ int element_for(int t) {
+    int pair = t / 64;
+    int r = t % 64;
+    int parity = r / 32;
+    int lane = r % 32;
+    return pair * 64 + 2 * lane + parity;
+}</textarea></div><ul>
+<li><strong>L2</strong> Group the threads into pairs of warps, 64 threads covering 64 elements.</li>
+<li><strong>L3–L5</strong> Within the pair, the first warp (<code>r &lt; 32</code>) takes the even elements and the second the odd ones; <code>lane</code> picks which one.</li>
+<li><strong>L6</strong> Element = base of the pair + 2·lane + parity. Warp 0 handles 0, 2, …, 62 and warp 1 handles 1, 3, …, 63. Every element is covered once, and no warp diverges. The price is that neighbouring lanes now access every other element, a stride-2 access pattern (Module 7 quantifies that cost). In practice you'd often go further and store the two kinds of items in separate arrays.</li>
+</ul></div></details></div>
+<h2 id="6-4-latency-hiding"><a class="anchor" href="#6-4-latency-hiding">#</a>6.4 Latency hiding</h2>
+<p>A load from global memory takes around 400–800 cycles. A CPU hides latency with caches, prefetching and out-of-order execution. A GPU instead keeps <strong>many warps resident</strong> and switches between them for free: register state stays in the register file, so "switching" means only that the scheduler picks a different warp next cycle.</p>
+<p>When warp A issues a load and must wait for it, the scheduler issues instructions from warps B, C, D, … The latency is hidden if there's always some warp ready to issue. <strong>Little's law</strong> says how much work must be in flight:</p>
+<blockquote>
+<p>concurrency needed = throughput × latency</p>
+</blockquote>
+<p>For memory: to sustain 320 GB/s (T4) with 600 ns latency, about 320 × 10⁹ B/s × 600 × 10⁻⁹ s ≈ 190 KB must be in flight across the GPU, about 4.8 KB per SM. With 4-byte loads, that's 1200 outstanding loads per SM: dozens of warps each with a load in flight, or fewer warps each issuing several independent loads.</p>
+<p>The two ways to supply that parallelism:</p>
+<ul>
+<li><strong>Thread-level parallelism (TLP)</strong>: more resident warps (higher occupancy).</li>
+<li><strong>Instruction-level parallelism (ILP)</strong>: each thread issues several independent operations before needing the first result, e.g. each thread processes 4 elements with loads issued back to back.</li>
+</ul>
+<div class="widget" data-widget="roofline" data-args=""><div class="widget-loading muted">Loading interactive widget…</div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q7" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>Why can a GPU switch between warps every cycle at no cost?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q7"><span class="opt-text">It saves and restores registers very quickly</span></label><label class="opt" data-correct="1"><input type="radio" name="06-gpu-architecture-q7"><span class="opt-text">Every resident warp's registers stay in the register file permanently, so no state has to be saved</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q7"><span class="opt-text">Warps share registers</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q7"><span class="opt-text">The OS does the switching</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>This is why the register file is so large, and why register usage limits occupancy.</p></div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q8" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>A memory-bound kernel achieves low bandwidth. Which changes can help hide latency?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q8"><span class="opt-text">More resident warps per SM</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q8"><span class="opt-text">Each thread loading several independent elements before using them</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q8"><span class="opt-text">Adding <code>__syncthreads()</code> after every load</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q8"><span class="opt-text">Using fewer, bigger blocks of 32 threads</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Barriers after each load serialise the memory operations instead of overlapping them.</p></div></div>
+<div class="exercise" data-eid="06-gpu-architecture-ex3"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Little&#x27;s law</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write two host functions. <code>double bytes_in_flight(double bandwidth_GBs, double latency_ns)</code> returns the bytes that must be in flight to sustain the bandwidth (Little's law: GB/s × ns = bytes). <code>int warps_per_sm(double bandwidth_GBs, double latency_ns, int sms, int bytes_per_warp_load)</code> returns how many warps per SM are needed if each warp keeps one load of <code>bytes_per_warp_load</code> in flight, rounded <strong>up</strong>.</p></div><textarea class="ex-starter" hidden>double bytes_in_flight(double bandwidth_GBs, double latency_ns) {
+    return bandwidth_GBs / latency_ns;
+}
+
+int warps_per_sm(double bandwidth_GBs, double latency_ns, int sms, int bytes_per_warp_load) {
+    return (int)(bytes_in_flight(bandwidth_GBs, latency_ns) / sms / bytes_per_warp_load);
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    CHECK_DBL(bytes_in_flight(320, 600), 192000, 1e-6);       // T4
+    CHECK_DBL(bytes_in_flight(2000, 500), 1e6, 1e-6);          // A100-class HBM
+    CHECK_INT(warps_per_sm(320, 600, 40, 128), 38);            // 4800 B per SM / 128 B per warp = 37.5 -&gt; 38
+    CHECK_INT(warps_per_sm(320, 600, 40, 512), 10);            // float4 loads: 9.4 -&gt; 10
+    CHECK_INT(warps_per_sm(1000, 400, 100, 4000), 1);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 5 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_DBL(bytes_in_flight(320, 600), 192000, 1e-6);       // T4</code></li><li><code>CHECK_DBL(bytes_in_flight(2000, 500), 1e6, 1e-6);          // A100-class HBM</code></li><li><code>CHECK_INT(warps_per_sm(320, 600, 40, 128), 38);            // 4800 B per SM / 128 B per warp = 37.5 -&gt; 38</code></li><li><code>CHECK_INT(warps_per_sm(320, 600, 40, 512), 10);            // float4 loads: 9.4 -&gt; 10</code></li><li><code>CHECK_INT(warps_per_sm(1000, 400, 100, 4000), 1);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">bytes_in_flight</span><span class="p">(</span><span class="mi">320</span><span class="p">,</span><span class="w"> </span><span class="mi">600</span><span class="p">),</span><span class="w"> </span><span class="mi">192000</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span><span class="w">       </span><span class="c1">// T4</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">bytes_in_flight</span><span class="p">(</span><span class="mi">2000</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">),</span><span class="w"> </span><span class="mf">1e6</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span><span class="w">          </span><span class="c1">// A100-class HBM</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">warps_per_sm</span><span class="p">(</span><span class="mi">320</span><span class="p">,</span><span class="w"> </span><span class="mi">600</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">),</span><span class="w"> </span><span class="mi">38</span><span class="p">);</span><span class="w">            </span><span class="c1">// 4800 B per SM / 128 B per warp = 37.5 -&gt; 38</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">warps_per_sm</span><span class="p">(</span><span class="mi">320</span><span class="p">,</span><span class="w"> </span><span class="mi">600</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">512</span><span class="p">),</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span><span class="w">            </span><span class="c1">// float4 loads: 9.4 -&gt; 10</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">warps_per_sm</span><span class="p">(</span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="mi">400</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">4000</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    CHECK_DBL(bytes_in_flight(320, 600), 192000, 1e-6);       // T4
+    CHECK_DBL(bytes_in_flight(2000, 500), 1e6, 1e-6);          // A100-class HBM
+    CHECK_INT(warps_per_sm(320, 600, 40, 128), 38);            // 4800 B per SM / 128 B per warp = 37.5 -&gt; 38
+    CHECK_INT(warps_per_sm(320, 600, 40, 512), 10);            // float4 loads: 9.4 -&gt; 10
+    CHECK_INT(warps_per_sm(1000, 400, 100, 4000), 1);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">double</span><span class="w"> </span><span class="nf">bytes_in_flight</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">bandwidth_GBs</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">latency_ns</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">bandwidth_GBs</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">latency_ns</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">warps_per_sm</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">bandwidth_GBs</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">latency_ns</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">bytes_per_warp_load</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">per_sm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bytes_in_flight</span><span class="p">(</span><span class="n">bandwidth_GBs</span><span class="p">,</span><span class="w"> </span><span class="n">latency_ns</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">sms</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">std</span><span class="o">::</span><span class="n">ceil</span><span class="p">(</span><span class="n">per_sm</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">bytes_per_warp_load</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cmath&gt;
+
+double bytes_in_flight(double bandwidth_GBs, double latency_ns) {
+    return bandwidth_GBs * latency_ns;
+}
+
+int warps_per_sm(double bandwidth_GBs, double latency_ns, int sms, int bytes_per_warp_load) {
+    double per_sm = bytes_in_flight(bandwidth_GBs, latency_ns) / sms;
+    return (int)std::ceil(per_sm / bytes_per_warp_load);
+}</textarea></div><ul>
+<li><strong>L3–L5</strong> 1 GB/s × 1 ns = 10⁹ B/s × 10⁻⁹ s = 1 byte, so the product is directly in bytes. The starter divided instead.</li>
+<li><strong>L7–L10</strong> Split the requirement over the SMs, then over the bytes each warp keeps in flight, rounding up: you can't have half a warp. A warp loading one <code>float</code> per lane has 128 B in flight; with <code>float4</code> loads (Module 7), 512 B. That's 4× fewer warps needed, which is the ILP argument in numbers. The T4 holds at most 32 warps per SM, so the first case (38) shows plain <code>float</code> loads <em>can't</em> fully hide its latency through occupancy alone.</li>
+</ul></div></details></div>
+<h2 id="6-5-occupancy"><a class="anchor" href="#6-5-occupancy">#</a>6.5 Occupancy</h2>
+<p><strong>Occupancy</strong> = resident warps per SM ÷ the maximum the SM supports. The number of blocks that fit on an SM is the <strong>minimum</strong> over several limits:</p>
+<table>
+<thead>
+<tr>
+<th>Limit (T4, CC 7.5)</th>
+<th>Value</th>
+<th>Blocks per SM it allows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>threads (warps) per SM</td>
+<td>1024 (32 warps)</td>
+<td>1024 / threads per block</td>
+</tr>
+<tr>
+<td>blocks per SM</td>
+<td>16</td>
+<td>16</td>
+</tr>
+<tr>
+<td>registers per SM</td>
+<td>65 536, allocated per warp in units of 256</td>
+<td>65 536 / (warps per block × regs per warp rounded up to 256)</td>
+</tr>
+<tr>
+<td>shared memory per SM</td>
+<td>64 KB</td>
+<td>64 KB / shared per block</td>
+</tr>
+</tbody>
+</table>
+<p>Other GPUs differ (A100: 2048 threads, 32 blocks, 164 KB shared per SM). Query them with <code>cudaGetDeviceProperties</code>, or ask the runtime: <code>cudaOccupancyMaxActiveBlocksPerMultiprocessor(&amp;blocks, kernel, blockSize, dynSmem)</code>. <code>cudaOccupancyMaxPotentialBlockSize</code> suggests a block size. Compile with <code>-Xptxas -v</code> to see each kernel's registers and shared memory.</p>
+<div class="widget" data-widget="occupancy" data-args="threads=256 regs=64 smem=16"><div class="widget-loading muted">Loading interactive widget…</div></div>
+<p>Does occupancy matter? Only up to the point where latency is hidden. Many of the fastest kernels (matrix multiplication, FFTs) run at 25–50% occupancy because each thread has lots of ILP and uses many registers to keep data close. Low occupancy <em>with</em> little ILP is the problem. Use occupancy as a diagnostic, not a target.</p>
+<div class="quiz" data-qid="06-gpu-architecture-q9" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>On the T4, a kernel uses 256-thread blocks and 64 registers per thread, and no shared memory. How many blocks fit on one SM?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q9"><span class="opt-text">1</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q9"><span class="opt-text">2</span></label><label class="opt" data-correct="1"><input type="radio" name="06-gpu-architecture-q9"><span class="opt-text">4</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q9"><span class="opt-text">16</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Threads allow 1024/256 = 4. Registers: 8 warps × 64 × 32 = 16 384 per block, 65 536/16 384 = 4. Both limits give 4, so occupancy is 32/32 warps = 100%.</p></div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q10" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>Which of these can reduce occupancy?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q10"><span class="opt-text">Using more registers per thread</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q10"><span class="opt-text">Using more shared memory per block</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q10"><span class="opt-text">Very small blocks (e.g. 32 threads) on a GPU with a 16-blocks-per-SM limit</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q10"><span class="opt-text">Launching more blocks</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>More blocks than fit just wait in the queue; they don't reduce residency.</p></div></div>
+<div class="exercise" data-eid="06-gpu-architecture-ex4"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">An occupancy calculator</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>int blocks_per_sm(int threads, int regs, int smem_bytes)</code> for the T4's limits: 1024 threads per SM, 16 blocks per SM, 65 536 registers per SM allocated <strong>per warp</strong> in units of 256 registers, and 65 536 bytes of shared memory per SM. Return the number of resident blocks (0 if one block doesn't fit), and write <code>double occupancy(int threads, int regs, int smem_bytes)</code> = resident warps / 32.</p></div><textarea class="ex-starter" hidden>int blocks_per_sm(int threads, int regs, int smem_bytes) {
+    return 1024 / threads;
+}
+
+double occupancy(int threads, int regs, int smem_bytes) {
+    return blocks_per_sm(threads, regs, smem_bytes) / 32.0;
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    CHECK_INT(blocks_per_sm(256, 32, 0), 4);
+    CHECK_DBL(occupancy(256, 32, 0), 1.0, 1e-12);
+    CHECK_INT(blocks_per_sm(256, 128, 0), 2);             // registers limit: 2 blocks, 50 %
+    CHECK_DBL(occupancy(256, 128, 0), 0.5, 1e-12);
+    CHECK_INT(blocks_per_sm(32, 16, 0), 16);              // block-count limit
+    CHECK_DBL(occupancy(32, 16, 0), 0.5, 1e-12);
+    CHECK_INT(blocks_per_sm(128, 32, 24 * 1024), 2);      // shared memory limit
+    CHECK_INT(blocks_per_sm(64, 65, 0), 14);              // 65 regs x 32 = 2080 -&gt; 2304 per warp, 4608 per block
+    CHECK_INT(blocks_per_sm(100, 32, 0), 8);              // 100 threads still occupy 4 warps
+    CHECK_INT(blocks_per_sm(1024, 255, 0), 0);            // doesn&#x27;t fit at all
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 10 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(blocks_per_sm(256, 32, 0), 4);</code></li><li><code>CHECK_DBL(occupancy(256, 32, 0), 1.0, 1e-12);</code></li><li><code>CHECK_INT(blocks_per_sm(256, 128, 0), 2);             // registers limit: 2 blocks, 50 %</code></li><li><code>CHECK_DBL(occupancy(256, 128, 0), 0.5, 1e-12);</code></li><li><code>CHECK_INT(blocks_per_sm(32, 16, 0), 16);              // block-count limit</code></li><li><code>CHECK_DBL(occupancy(32, 16, 0), 0.5, 1e-12);</code></li><li><code>CHECK_INT(blocks_per_sm(128, 32, 24 * 1024), 2);      // shared memory limit</code></li><li><code>CHECK_INT(blocks_per_sm(64, 65, 0), 14);              // 65 regs x 32 = 2080 -&gt; 2304 per warp, 4608 per block</code></li><li><code>CHECK_INT(blocks_per_sm(100, 32, 0), 8);              // 100 threads still occupy 4 warps</code></li><li><code>CHECK_INT(blocks_per_sm(1024, 255, 0), 0);            // doesn&#x27;t fit at all</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">occupancy</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span><span class="w">             </span><span class="c1">// registers limit: 2 blocks, 50 %</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">occupancy</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">16</span><span class="p">);</span><span class="w">              </span><span class="c1">// block-count limit</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">occupancy</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">24</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">),</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span><span class="w">      </span><span class="c1">// shared memory limit</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">65</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">14</span><span class="p">);</span><span class="w">              </span><span class="c1">// 65 regs x 32 = 2080 -&gt; 2304 per warp, 4608 per block</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span><span class="w">              </span><span class="c1">// 100 threads still occupy 4 warps</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="mi">1024</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">            </span><span class="c1">// doesn't fit at all</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    CHECK_INT(blocks_per_sm(256, 32, 0), 4);
+    CHECK_DBL(occupancy(256, 32, 0), 1.0, 1e-12);
+    CHECK_INT(blocks_per_sm(256, 128, 0), 2);             // registers limit: 2 blocks, 50 %
+    CHECK_DBL(occupancy(256, 128, 0), 0.5, 1e-12);
+    CHECK_INT(blocks_per_sm(32, 16, 0), 16);              // block-count limit
+    CHECK_DBL(occupancy(32, 16, 0), 0.5, 1e-12);
+    CHECK_INT(blocks_per_sm(128, 32, 24 * 1024), 2);      // shared memory limit
+    CHECK_INT(blocks_per_sm(64, 65, 0), 14);              // 65 regs x 32 = 2080 -&gt; 2304 per warp, 4608 per block
+    CHECK_INT(blocks_per_sm(100, 32, 0), 8);              // 100 threads still occupy 4 warps
+    CHECK_INT(blocks_per_sm(1024, 255, 0), 0);            // doesn&#x27;t fit at all
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">blocks_per_sm</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">threads</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">regs</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">smem_bytes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">warps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">threads</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">by_threads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1024</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">warps</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">32</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">regs_per_warp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">regs</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">32</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">255</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">256</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">by_regs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">65536</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">regs_per_warp</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">warps</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">by_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">smem_bytes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">65536</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">smem_bytes</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">({</span><span class="n">by_threads</span><span class="p">,</span><span class="w"> </span><span class="n">by_regs</span><span class="p">,</span><span class="w"> </span><span class="n">by_smem</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">});</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">double</span><span class="w"> </span><span class="nf">occupancy</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">threads</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">regs</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">smem_bytes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">warps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">threads</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">(</span><span class="n">threads</span><span class="p">,</span><span class="w"> </span><span class="n">regs</span><span class="p">,</span><span class="w"> </span><span class="n">smem_bytes</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">warps</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">32.0</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;algorithm&gt;
+
+int blocks_per_sm(int threads, int regs, int smem_bytes) {
+    int warps = (threads + 31) / 32;
+    int by_threads = 1024 / (warps * 32);
+    int regs_per_warp = (regs * 32 + 255) / 256 * 256;
+    int by_regs = 65536 / (regs_per_warp * warps);
+    int by_smem = smem_bytes &gt; 0 ? 65536 / smem_bytes : 16;
+    return std::min({by_threads, by_regs, by_smem, 16});
+}
+
+double occupancy(int threads, int regs, int smem_bytes) {
+    int warps = (threads + 31) / 32;
+    return blocks_per_sm(threads, regs, smem_bytes) * warps / 32.0;
+}</textarea></div><ul>
+<li><strong>L4</strong> Resources are allocated per <strong>warp</strong>, so a 100-thread block costs 4 warps.</li>
+<li><strong>L5</strong> The thread limit, counted in whole warps.</li>
+<li><strong>L6</strong> Registers per warp, rounded up to the allocation unit of 256: 65 registers × 32 lanes = 2080, rounded to 2304. Without the rounding, 64-thread blocks would seem to fit 15 times; with it, 14.</li>
+<li><strong>L7</strong> The register limit for whole blocks.</li>
+<li><strong>L8</strong> The shared-memory limit (no limit if the kernel uses none).</li>
+<li><strong>L9</strong> The binding constraint is the smallest, capped by the hardware's 16 blocks per SM. A result of 0 means the launch would fail with "too many resources requested".</li>
+<li><strong>L12–L15</strong> Occupancy counts warps, not blocks: 16 blocks of 1 warp is only 50%. The starter divided blocks by 32.</li>
+</ul></div></details></div>
+<h2 id="6-6-waves-and-the-tail-effect"><a class="anchor" href="#6-6-waves-and-the-tail-effect">#</a>6.6 Waves and the tail effect</h2>
+<p>If the GPU holds <code>B</code> blocks at once (SMs × blocks per SM), a grid of <code>G</code> blocks executes in ⌈G / B⌉ <strong>waves</strong>. When the last wave is only partly full, part of the GPU sits idle at the end: the <strong>tail effect</strong>.</p>
+<p>On the T4, with 4 blocks per SM, B = 160. A grid of 161 blocks needs two waves, and the second runs one block while 159 slots idle. For short kernels with few blocks, choose grid sizes that are a multiple of B, or use many small blocks so the tail is a small fraction. With a grid-stride loop, the natural choice is a grid of exactly B blocks (or a small multiple), computed from <code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code> × the SM count.</p>
+<div class="quiz" data-qid="06-gpu-architecture-q11" data-type="single"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge single">Single answer</span></div><div class="quiz-q"><p>A kernel's blocks all take the same time. On a GPU holding 160 blocks at once, how much longer does a 161-block grid take than a 160-block grid?</p></div><div class="opts"><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q11"><span class="opt-text">About 0.6% longer</span></label><label class="opt" data-correct="1"><input type="radio" name="06-gpu-architecture-q11"><span class="opt-text">About twice as long</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q11"><span class="opt-text">The same time</span></label><label class="opt" data-correct="0"><input type="radio" name="06-gpu-architecture-q11"><span class="opt-text">161 times as long</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>The 161st block runs in a second wave of its own.</p></div></div>
+<div class="quiz" data-qid="06-gpu-architecture-q12" data-type="multi"><div class="quiz-head"><span class="quiz-tag">Quiz</span><span class="quiz-badge multi">Multiple answers — select all that apply</span></div><div class="quiz-q"><p>How can you reduce the tail effect?</p></div><div class="opts"><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q12"><span class="opt-text">Make the grid a multiple of the number of blocks the GPU holds at once</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q12"><span class="opt-text">Use a grid-stride loop with a grid sized to fill the GPU exactly</span></label><label class="opt" data-correct="1"><input type="checkbox" name="06-gpu-architecture-q12"><span class="opt-text">Use many small blocks so the last partial wave is a small fraction of the run</span></label><label class="opt" data-correct="0"><input type="checkbox" name="06-gpu-architecture-q12"><span class="opt-text">Use 1024-thread blocks always</span></label></div><div class="quiz-actions"><button class="btn check">Check answer</button><button class="btn ghost retry" hidden>Try again</button><span class="verdict" aria-live="polite"></span></div><div class="explain" hidden><p>Bigger blocks mean fewer, longer-lasting blocks: a worse tail, not a better one.</p></div></div>
+<div class="exercise" data-eid="06-gpu-architecture-ex5"><div class="ex-head"><span class="ex-tag">Exercise · auto-graded</span><span class="ex-title">Waves and tail efficiency</span><span class="ex-status">not solved yet</span></div><div class="ex-prompt"><p>Write <code>int waves(int grid, int sms, int blocks_per_sm)</code>, the number of waves ⌈grid / (sms × blocks_per_sm)⌉, and <code>double wave_efficiency(int grid, int sms, int blocks_per_sm)</code>, the fraction of block slots doing useful work over the whole run: grid / (waves × slots). Then write <code>int best_grid(int min_blocks, int sms, int blocks_per_sm)</code>: the smallest grid of at least <code>min_blocks</code> blocks with no partial last wave.</p></div><textarea class="ex-starter" hidden>int waves(int grid, int sms, int blocks_per_sm) {
+    return grid / (sms * blocks_per_sm);
+}
+
+double wave_efficiency(int grid, int sms, int blocks_per_sm) {
+    return 1.0;
+}
+
+int best_grid(int min_blocks, int sms, int blocks_per_sm) {
+    return min_blocks;
+}</textarea><textarea class="ex-tests" hidden>int main() {
+    CHECK_INT(waves(160, 40, 4), 1);
+    CHECK_INT(waves(161, 40, 4), 2);
+    CHECK_INT(waves(1, 40, 4), 1);
+    CHECK_DBL(wave_efficiency(160, 40, 4), 1.0, 1e-12);
+    CHECK_DBL(wave_efficiency(161, 40, 4), 161.0 / 320.0, 1e-12);
+    CHECK_DBL(wave_efficiency(1000, 108, 8), 1000.0 / 1728.0, 1e-12);
+    CHECK_INT(best_grid(161, 40, 4), 320);
+    CHECK_INT(best_grid(160, 40, 4), 160);
+    return CM_DONE();
+}</textarea><div class="ex-editor-wrap"></div><div class="ex-actions"><button class="btn ex-run">▶ Run tests</button><button class="btn ghost ex-reset">↺ Reset</button><span class="hint">Ctrl+Enter runs the tests · compiled with nvcc and run on an NVIDIA GPU (Compiler Explorer) · your code is saved in this browser</span></div><div class="ex-results" hidden></div><details class="answer"><summary>The 8 checks your code must pass</summary><div class="answer-body"><ul><li><code>CHECK_INT(waves(160, 40, 4), 1);</code></li><li><code>CHECK_INT(waves(161, 40, 4), 2);</code></li><li><code>CHECK_INT(waves(1, 40, 4), 1);</code></li><li><code>CHECK_DBL(wave_efficiency(160, 40, 4), 1.0, 1e-12);</code></li><li><code>CHECK_DBL(wave_efficiency(161, 40, 4), 161.0 / 320.0, 1e-12);</code></li><li><code>CHECK_DBL(wave_efficiency(1000, 108, 8), 1000.0 / 1728.0, 1e-12);</code></li><li><code>CHECK_INT(best_grid(161, 40, 4), 320);</code></li><li><code>CHECK_INT(best_grid(160, 40, 4), 160);</code></li></ul><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">waves</span><span class="p">(</span><span class="mi">160</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">waves</span><span class="p">(</span><span class="mi">161</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">waves</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">wave_efficiency</span><span class="p">(</span><span class="mi">160</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">wave_efficiency</span><span class="p">(</span><span class="mi">161</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mf">161.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">320.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_DBL</span><span class="p">(</span><span class="n">wave_efficiency</span><span class="p">(</span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="mi">108</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">),</span><span class="w"> </span><span class="mf">1000.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1728.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">best_grid</span><span class="p">(</span><span class="mi">161</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mi">320</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">CHECK_INT</span><span class="p">(</span><span class="n">best_grid</span><span class="p">(</span><span class="mi">160</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="mi">160</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">CM_DONE</span><span class="p">();</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int main() {
+    CHECK_INT(waves(160, 40, 4), 1);
+    CHECK_INT(waves(161, 40, 4), 2);
+    CHECK_INT(waves(1, 40, 4), 1);
+    CHECK_DBL(wave_efficiency(160, 40, 4), 1.0, 1e-12);
+    CHECK_DBL(wave_efficiency(161, 40, 4), 161.0 / 320.0, 1e-12);
+    CHECK_DBL(wave_efficiency(1000, 108, 8), 1000.0 / 1728.0, 1e-12);
+    CHECK_INT(best_grid(161, 40, 4), 320);
+    CHECK_INT(best_grid(160, 40, 4), 160);
+    return CM_DONE();
+}</textarea></div></div></details><details class="answer"><summary>Solution with line-by-line explanation (try first!)</summary><div class="answer-body"><div class="code" data-lang="cuda" data-mode="norun"><div class="code-head"><span class="code-label">CUDA C++ · display only</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">waves</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sms</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">grid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">slots</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">double</span><span class="w"> </span><span class="nf">wave_efficiency</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sms</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="n">grid</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">((</span><span class="kt">double</span><span class="p">)</span><span class="n">waves</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">slots</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">best_grid</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">min_blocks</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sms</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">waves</span><span class="p">(</span><span class="n">min_blocks</span><span class="p">,</span><span class="w"> </span><span class="n">sms</span><span class="p">,</span><span class="w"> </span><span class="n">blocks_per_sm</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">slots</span><span class="p">;</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>int waves(int grid, int sms, int blocks_per_sm) {
+    int slots = sms * blocks_per_sm;
+    return (grid + slots - 1) / slots;
+}
+
+double wave_efficiency(int grid, int sms, int blocks_per_sm) {
+    int slots = sms * blocks_per_sm;
+    return (double)grid / ((double)waves(grid, sms, blocks_per_sm) * slots);
+}
+
+int best_grid(int min_blocks, int sms, int blocks_per_sm) {
+    int slots = sms * blocks_per_sm;
+    return waves(min_blocks, sms, blocks_per_sm) * slots;
+}</textarea></div><ul>
+<li><strong>L1–L4</strong> Waves is a ceiling division by the number of slots. The starter's plain integer division gave 1 wave for 161 blocks and 0 waves for fewer than 160.</li>
+<li><strong>L6–L9</strong> Useful block-slots divided by the slots available over all waves. 161 blocks on 160 slots is barely 50% efficient: a second wave runs one block on an otherwise idle GPU.</li>
+<li><strong>L11–L14</strong> Round up to whole waves. In practice you either make the grid this size and let a grid-stride loop distribute the work, or split the work into many small blocks so that a partial last wave matters little.</li>
+</ul></div></details></div>
+<h2 id="module-project-an-sm-simulator"><a class="anchor" href="#module-project-an-sm-simulator">#</a>Module project: an SM simulator</h2>
+<p><strong>Goal.</strong> Build a simplified cycle-level simulator of one SM to make latency hiding, occupancy, ILP and divergence tangible. The model:</p>
+<ul>
+<li>4 warp schedulers; warp w belongs to scheduler w % 4. Each cycle, each scheduler issues one instruction from the oldest <strong>ready</strong> warp among its own.</li>
+<li>Every warp runs the same program: a loop of <code>iters</code> iterations, each with <code>ilp</code> independent loads (latency <code>mem_lat</code> cycles) followed by <code>alu</code> dependent arithmetic instructions (latency 4 cycles each) that need the loads' results.</li>
+<li>Divergence is modelled as a factor: a divergent warp executes the arithmetic part <code>paths</code> times.</li>
+</ul>
+<p>The simulator reports cycles, the fraction of issue slots used, and the achieved memory throughput in loads per cycle. Experiments: sweep the warps per SM from 1 to 32; compare ILP 1 with ILP 4 at low occupancy; and measure divergence with 2 and 4 paths.</p>
+<p>This is plain C++: it runs on the CPU, both in the browser runner and in your terminal.</p>
+<details class="answer"><summary>Full solution with line-by-line explanation</summary><div class="answer-body"><div class="code runnable" data-lang="cuda" data-mode=""><div class="code-head"><span class="code-label">CUDA C++</span><span class="code-actions"></span></div><pre><code><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span class="ln"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span class="ln">
+</span><span class="ln"><span class="k">struct</span><span class="w"> </span><span class="nc">Config</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warps</span><span class="p">,</span><span class="w"> </span><span class="n">iters</span><span class="p">,</span><span class="w"> </span><span class="n">ilp</span><span class="p">,</span><span class="w"> </span><span class="n">alu</span><span class="p">,</span><span class="w"> </span><span class="n">mem_lat</span><span class="p">,</span><span class="w"> </span><span class="n">paths</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span class="ln"><span class="k">struct</span><span class="w"> </span><span class="nc">Result</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">cycles</span><span class="p">;</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">issue_util</span><span class="p">,</span><span class="w"> </span><span class="n">loads_per_cycle</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span class="ln">
+</span><span class="ln"><span class="n">Result</span><span class="w"> </span><span class="nf">simulate</span><span class="p">(</span><span class="n">Config</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">SCHED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">ALU_LAT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">Warp</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">iter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">ready_at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">loads_back</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span class="ln"><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Warp</span><span class="o">&gt;</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">c</span><span class="p">.</span><span class="n">warps</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">ilp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">alu</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">paths</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">cycle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">issued</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">loads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">done</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">warps</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">SCHED</span><span class="p">;</span><span class="w"> </span><span class="n">s</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">warps</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">SCHED</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">                </span><span class="n">Warp</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">[</span><span class="n">k</span><span class="p">];</span>
+</span><span class="ln"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">iter</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">iters</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">ready_at</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">cycle</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">ilp</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">                    </span><span class="n">x</span><span class="p">.</span><span class="n">loads_back</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cycle</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">mem_lat</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                    </span><span class="n">loads</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                    </span><span class="n">x</span><span class="p">.</span><span class="n">ready_at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cycle</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">                    </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">ilp</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">loads_back</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">cycle</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">start</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">cycle</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">ready_at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">start</span><span class="p">;</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span class="ln"><span class="w">                    </span><span class="n">x</span><span class="p">.</span><span class="n">ready_at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cycle</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">ALU_LAT</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                </span><span class="p">}</span>
+</span><span class="ln"><span class="w">                </span><span class="n">issued</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">++</span><span class="n">x</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">body</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">                    </span><span class="n">x</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">++</span><span class="n">x</span><span class="p">.</span><span class="n">iter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">iters</span><span class="p">)</span><span class="w"> </span><span class="n">done</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">                </span><span class="p">}</span>
+</span><span class="ln"><span class="w">                </span><span class="k">break</span><span class="p">;</span>
+</span><span class="ln"><span class="w">            </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="p">}</span>
+</span><span class="ln"><span class="w">        </span><span class="n">cycle</span><span class="o">++</span><span class="p">;</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">cycle</span><span class="p">,</span><span class="w"> </span><span class="n">issued</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mf">4.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">cycle</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="n">loads</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">cycle</span><span class="p">};</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">void</span><span class="w"> </span><span class="nf">row</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">Result</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">simulate</span><span class="p">(</span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%-28s %8lld cycles   issue %5.1f%%   loads/cycle %6.3f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span class="ln"><span class="w">           </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">cycles</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">issue_util</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">loads_per_cycle</span><span class="p">);</span>
+</span><span class="ln"><span class="p">}</span>
+</span><span class="ln">
+</span><span class="ln"><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">    </span><span class="n">Config</span><span class="w"> </span><span class="n">base</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">};</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"1) occupancy sweep: 256 loop iterations shared among the warps</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">warps</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">Config</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">base</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">c</span><span class="p">.</span><span class="n">warps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">warps</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">iters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">warps</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">char</span><span class="w"> </span><span class="n">label</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="n">snprintf</span><span class="p">(</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="s">"   %2d warps/SM (%3.0f%% occ.)"</span><span class="p">,</span><span class="w"> </span><span class="n">warps</span><span class="p">,</span><span class="w"> </span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">warps</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">32</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">row</span><span class="p">(</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"2) ILP at low occupancy (8 warps)</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">ilp</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">Config</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">base</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">c</span><span class="p">.</span><span class="n">warps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">ilp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ilp</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">iters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">32</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ilp</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">char</span><span class="w"> </span><span class="n">label</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="n">snprintf</span><span class="p">(</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="s">"   ILP %d"</span><span class="p">,</span><span class="w"> </span><span class="n">ilp</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">row</span><span class="p">(</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"3) divergence (32 warps, ALU-heavy: 64 ALU ops per load)</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">paths</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+</span><span class="ln"><span class="w">        </span><span class="n">Config</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">base</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="n">c</span><span class="p">.</span><span class="n">warps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">iters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">alu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">paths</span><span class="p">;</span>
+</span><span class="ln"><span class="w">        </span><span class="kt">char</span><span class="w"> </span><span class="n">label</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+</span><span class="ln"><span class="w">        </span><span class="n">snprintf</span><span class="p">(</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="s">"   %d path(s) per warp"</span><span class="p">,</span><span class="w"> </span><span class="n">paths</span><span class="p">);</span>
+</span><span class="ln"><span class="w">        </span><span class="n">row</span><span class="p">(</span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span>
+</span><span class="ln"><span class="w">    </span><span class="p">}</span>
+</span><span class="ln"><span class="p">}</span>
+</span></code></pre><textarea class="raw" hidden>#include &lt;cstdio&gt;
+#include &lt;vector&gt;
+
+struct Config { int warps, iters, ilp, alu, mem_lat, paths; };
+struct Result { long long cycles; double issue_util, loads_per_cycle; };
+
+Result simulate(Config c) {
+    const int SCHED = 4, ALU_LAT = 4;
+    struct Warp { int iter = 0, pc = 0; long long ready_at = 0; long long loads_back = 0; };
+    std::vector&lt;Warp&gt; w(c.warps);
+    int body = c.ilp + c.alu * c.paths;
+    long long cycle = 0, issued = 0, loads = 0;
+    int done = 0;
+    while (done &lt; c.warps) {
+        for (int s = 0; s &lt; SCHED; s++) {
+            for (int k = s; k &lt; c.warps; k += SCHED) {
+                Warp &amp;x = w[k];
+                if (x.iter &gt;= c.iters || x.ready_at &gt; cycle) continue;
+                if (x.pc &lt; c.ilp) {
+                    x.loads_back = cycle + c.mem_lat;
+                    loads++;
+                    x.ready_at = cycle + 1;
+                } else {
+                    long long start = (x.pc == c.ilp) ? x.loads_back : cycle;
+                    if (start &gt; cycle) { x.ready_at = start; continue; }
+                    x.ready_at = cycle + ALU_LAT;
+                }
+                issued++;
+                if (++x.pc == body) {
+                    x.pc = 0;
+                    if (++x.iter == c.iters) done++;
+                }
+                break;
+            }
+        }
+        cycle++;
+    }
+    return {cycle, issued / (4.0 * cycle), (double)loads / cycle};
+}
+
+void row(const char *label, Config c) {
+    Result r = simulate(c);
+    printf(&quot;%-28s %8lld cycles   issue %5.1f%%   loads/cycle %6.3f\n&quot;,
+           label, r.cycles, 100 * r.issue_util, r.loads_per_cycle);
+}
+
+int main() {
+    Config base{1, 256, 1, 8, 500, 1};
+    printf(&quot;1) occupancy sweep: 256 loop iterations shared among the warps\n&quot;);
+    for (int warps : {1, 2, 4, 8, 16, 32}) {
+        Config c = base;
+        c.warps = warps; c.iters = 256 / warps;
+        char label[64];
+        snprintf(label, sizeof label, &quot;   %2d warps/SM (%3.0f%% occ.)&quot;, warps, 100.0 * warps / 32);
+        row(label, c);
+    }
+    printf(&quot;2) ILP at low occupancy (8 warps)\n&quot;);
+    for (int ilp : {1, 2, 4}) {
+        Config c = base;
+        c.warps = 8; c.ilp = ilp; c.iters = 32 / ilp;
+        char label[64];
+        snprintf(label, sizeof label, &quot;   ILP %d&quot;, ilp);
+        row(label, c);
+    }
+    printf(&quot;3) divergence (32 warps, ALU-heavy: 64 ALU ops per load)\n&quot;);
+    for (int paths : {1, 2, 4}) {
+        Config c = base;
+        c.warps = 32; c.iters = 8; c.alu = 64; c.paths = paths;
+        char label[64];
+        snprintf(label, sizeof label, &quot;   %d path(s) per warp&quot;, paths);
+        row(label, c);
+    }
+}</textarea></div>
+<ul>
+<li><strong>L1–L2</strong> Headers.</li>
+<li><strong>L4–L5</strong> The experiment parameters and results.</li>
+<li><strong>L8</strong> Four schedulers; dependent arithmetic has a 4-cycle latency, about right for FP32 on recent GPUs.</li>
+<li><strong>L9</strong> A warp's state: which loop iteration and which instruction (<code>pc</code>) it's on, the cycle at which it can issue next, and when its outstanding loads return.</li>
+<li><strong>L11</strong> One loop body = <code>ilp</code> loads plus the arithmetic, repeated <code>paths</code> times when divergent: a diverged warp executes each path in turn.</li>
+<li><strong>L14–L37</strong> The main loop, one iteration per cycle. Each scheduler scans its own warps (<code>k = s, s+4, …</code>, L16) from the oldest and issues for the first ready one, then stops (L33): <strong>one instruction per scheduler per cycle</strong>.</li>
+<li><strong>L18</strong> Skip finished warps and warps still waiting for a result.</li>
+<li><strong>L19–L22</strong> A load issues and the warp can issue its next independent load next cycle (no waiting). The data arrives <code>mem_lat</code> cycles later; with ILP the later loads overlap the earlier ones.</li>
+<li><strong>L23–L26</strong> The first arithmetic instruction needs the loads' data. If it hasn't arrived, the warp stalls until it does, so the scheduler tries the next warp. Later arithmetic instructions depend on each other, 4 cycles apart.</li>
+<li><strong>L28–L32</strong> Count the issue, advance the program counter, and wrap to the next iteration at the end of the body.</li>
+<li><strong>L38</strong> Issue utilisation = instructions issued ÷ (4 schedulers × cycles).</li>
+<li><strong>L41–L45</strong> Print a result row.</li>
+<li><strong>L48</strong> The baseline: 256 iterations of 1 load + 8 ALU ops, 500-cycle memory. Every experiment does the same total amount of work, divided among the warps.</li>
+<li><strong>L49–L56</strong> Experiment 1. With 1 warp the SM is idle more than 99% of the time, waiting on memory. Each doubling of warps nearly halves the runtime, because the warps' memory latencies overlap. At this arithmetic intensity even 32 warps leave the schedulers mostly idle: the kernel is latency-bound, and only more independent work would help.</li>
+<li><strong>L57–L64</strong> Experiment 2. The same total work at 8 warps, with each warp issuing 1, 2 or 4 independent loads per iteration (and correspondingly fewer iterations). The loads of one iteration overlap, so ILP 4 waits on memory a quarter as often and runs almost 4× faster: ILP substitutes for occupancy.</li>
+<li><strong>L65–L72</strong> Experiment 3. At full occupancy and with an ALU-bound body, divergence multiplies the arithmetic work by the number of paths, and the runtime grows almost in proportion.</li>
+</ul>
+<p>Output:</p>
+<div class="code" data-lang="text" data-mode=""><div class="code-head"><span class="code-label">Output</span><span class="code-actions"></span></div><pre><code><span class="ln">1) occupancy sweep: 256 loop iterations shared among the warps
+</span><span class="ln">    1 warps/SM (  3% occ.)     136189 cycles   issue   0.4%   loads/cycle  0.002
+</span><span class="ln">    2 warps/SM (  6% occ.)      68093 cycles   issue   0.8%   loads/cycle  0.004
+</span><span class="ln">    4 warps/SM ( 12% occ.)      34045 cycles   issue   1.7%   loads/cycle  0.008
+</span><span class="ln">    8 warps/SM ( 25% occ.)      17022 cycles   issue   3.4%   loads/cycle  0.015
+</span><span class="ln">   16 warps/SM ( 50% occ.)       8512 cycles   issue   6.8%   loads/cycle  0.030
+</span><span class="ln">   32 warps/SM (100% occ.)       4292 cycles   issue  13.4%   loads/cycle  0.060
+</span><span class="ln">2) ILP at low occupancy (8 warps)
+</span><span class="ln">   ILP 1                        17022 cycles   issue   3.4%   loads/cycle  0.015
+</span><span class="ln">   ILP 2                         8527 cycles   issue   3.8%   loads/cycle  0.030
+</span><span class="ln">   ILP 4                         4309 cycles   issue   4.5%   loads/cycle  0.059
+</span><span class="ln">3) divergence (32 warps, ALU-heavy: 64 ALU ops per load)
+</span><span class="ln">   1 path(s) per warp            6308 cycles   issue  65.9%   loads/cycle  0.041
+</span><span class="ln">   2 path(s) per warp           12160 cycles   issue  67.9%   loads/cycle  0.021
+</span><span class="ln">   4 path(s) per warp           20340 cycles   issue  80.9%   loads/cycle  0.013
+</span></code></pre><textarea class="raw" hidden>1) occupancy sweep: 256 loop iterations shared among the warps
+    1 warps/SM (  3% occ.)     136189 cycles   issue   0.4%   loads/cycle  0.002
+    2 warps/SM (  6% occ.)      68093 cycles   issue   0.8%   loads/cycle  0.004
+    4 warps/SM ( 12% occ.)      34045 cycles   issue   1.7%   loads/cycle  0.008
+    8 warps/SM ( 25% occ.)      17022 cycles   issue   3.4%   loads/cycle  0.015
+   16 warps/SM ( 50% occ.)       8512 cycles   issue   6.8%   loads/cycle  0.030
+   32 warps/SM (100% occ.)       4292 cycles   issue  13.4%   loads/cycle  0.060
+2) ILP at low occupancy (8 warps)
+   ILP 1                        17022 cycles   issue   3.4%   loads/cycle  0.015
+   ILP 2                         8527 cycles   issue   3.8%   loads/cycle  0.030
+   ILP 4                         4309 cycles   issue   4.5%   loads/cycle  0.059
+3) divergence (32 warps, ALU-heavy: 64 ALU ops per load)
+   1 path(s) per warp            6308 cycles   issue  65.9%   loads/cycle  0.041
+   2 path(s) per warp           12160 cycles   issue  67.9%   loads/cycle  0.021
+   4 path(s) per warp           20340 cycles   issue  80.9%   loads/cycle  0.013</textarea></div>
+<p>The numbers reproduce the qualitative behaviour of real GPUs: latency hiding needs either many warps or independent work per warp, issue slots saturate once enough warps are resident, and divergence costs exactly the serialised paths. Real SMs add caches, multiple instruction types, dual issue and memory-bandwidth limits, but this mental model is the one profilers use when they report "stall reasons" (Module 18).</p></div></details>
+  <div class="module-done"><button class="btn" id="mark-done" data-mod="06-gpu-architecture">Mark module as completed ✓</button></div>
+  <nav class="prevnext"><a class="prev" href="05-cpp-for-cuda.html">← 05. Modern C++ for CUDA</a><a class="next" href="../progress.html">See your progress →</a></nav>
+</article></main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../assets/search-index.js" defer></script>
+<script src="../assets/memviz.js" defer></script>
+<script src="../assets/widgets.js" defer></script>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>
