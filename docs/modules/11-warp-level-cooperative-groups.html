@@ -33,7 +33,7 @@
   <main class="content" id="main">
 <article class="module" data-module="11-warp-level-cooperative-groups">
   <div class="module-hero">
-    <div class="kicker">Module 11 <span class="pill focus">★★★ Core</span><span class="pill">⏱ 10 h</span><span class="pill">10 quizzes</span><span class="pill">4 exercises</span><span class="pill">0 memory diagrams</span></div>
+    <div class="kicker">Module 11 <span class="pill focus">★★★ Core</span><span class="pill">⏱ 10 h</span><span class="pill">10 quizzes</span><span class="pill">4 exercises</span></div>
     <h1>Warp-Level Programming and Cooperative Groups</h1>
     <p class="lede">The 32 threads of a warp can exchange data directly through registers, without shared memory or barriers. Shuffle instructions (__shfl_sync, _up, _down, _xor) and the masks that make them safe; warp reductions and scans in five steps; votes (__ballot_sync, __any_sync, __all_sync) combined with bit tricks (__popc, __ffs); warp-aggregated atomics that cut contention 32-fold; the Cooperative Groups API (thread_block, tiled_partition, cg::reduce) for writing the same code at any granularity; and the warp-synchronous programming bugs that Volta&#x27;s independent thread scheduling exposed. Project: a numerically stable softmax with one warp per row, the inner loop of attention in transformers.</p>
     <div class="mod-score" data-mod="11-warp-level-cooperative-groups"></div>
