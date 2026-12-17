@@ -29,7 +29,7 @@
   <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class="active"><a href="../modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li></ol><div class="side-foot"><a href="../index.html#plan">Study plan</a> · <a href="../cheatsheet.html">Cheat sheet</a></div></aside>
+  <aside class="sidebar" id="sidebar"><div class="side-head">Course modules</div><ol class="modlist"><li class="side-part">Part I · Foundations</li><li class="active"><a href="../modules/01-how-gpus-work.html" data-mod="01-how-gpus-work"><span class="mnum">1</span><span class="mtitle">How GPUs Work: Your First CUDA Program</span><span class="mprog" data-mod="01-how-gpus-work"></span></a></li><li class=""><a href="../modules/02-threads-blocks-grids.html" data-mod="02-threads-blocks-grids"><span class="mnum">2</span><span class="mtitle">Threads, Blocks and Grids in 1-D, 2-D and 3-D</span><span class="mprog" data-mod="02-threads-blocks-grids"></span></a></li></ol><div class="side-foot"><a href="../index.html#plan">Study plan</a> · <a href="../cheatsheet.html">Cheat sheet</a></div></aside>
   <main class="content" id="main">
 <article class="module" data-module="01-how-gpus-work">
   <div class="module-hero">
@@ -974,7 +974,7 @@ int main() {
 CPU check: 0 of 2016 pixels differ</textarea></div>
 <p>On a real GPU your picture and totals may differ in a few characters, for the FMA reason above. Pixels near the boundary of the set take up to 200 iterations, while those far outside escape after one or two. So threads of the same warp do very different amounts of work. This <strong>load imbalance</strong> and <strong>warp divergence</strong> reappear in Module 6.</p></div></details>
   <div class="module-done"><button class="btn" id="mark-done" data-mod="01-how-gpus-work">Mark module as completed ✓</button></div>
-  <nav class="prevnext"><span></span><a class="next" href="../progress.html">See your progress →</a></nav>
+  <nav class="prevnext"><span></span><a class="next" href="02-threads-blocks-grids.html">02. Threads, Blocks and Grids in 1-D, 2-D and 3-D →</a></nav>
 </article></main>
 </div>
 <div id="toast" class="toast" hidden></div>
