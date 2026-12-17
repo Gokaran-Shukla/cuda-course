@@ -37,6 +37,17 @@ import re
 import shutil
 import sys
 from pathlib import Path
+import hashlib as _hashlib
+
+def _asset_version() -> str:
+    h = _hashlib.sha1()
+    base = Path(__file__).resolve().parent.parent
+    for f in sorted(list((base / "assets").glob("*")) + list((base / "content").glob("*.md"))):
+        if f.is_file():
+            h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+ASSET_VER = _asset_version()
 
 import markdown
 from pygments import highlight
@@ -614,8 +625,8 @@ def page(title: str, body: str, nav: str, depth: str = "", extra_head: str = "",
 <meta name="description" content="{SITE_TAGLINE}">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2376b900'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold' font-size='46'>CU</text></svg>">
 <script>try{{var t=localStorage.getItem('cu-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}}catch(e){{}}</script>
-<link rel="stylesheet" href="{depth}assets/style.css">
-<link rel="stylesheet" href="{depth}assets/pygments.css">
+<link rel="stylesheet" href="{depth}assets/style.css?v={ASSET_VER}">
+<link rel="stylesheet" href="{depth}assets/pygments.css?v={ASSET_VER}">
 {extra_head}
 </head>
 <body data-page="{page_id}" data-root="{depth}">
@@ -639,10 +650,10 @@ def page(title: str, body: str, nav: str, depth: str = "", extra_head: str = "",
   <main class="content" id="main">{body}</main>
 </div>
 <div id="toast" class="toast" hidden></div>
-<script src="{depth}assets/search-index.js" defer></script>
-<script src="{depth}assets/memviz.js" defer></script>
-<script src="{depth}assets/widgets.js" defer></script>
-<script src="{depth}assets/app.js" defer></script>
+<script src="{depth}assets/search-index.js?v={ASSET_VER}" defer></script>
+<script src="{depth}assets/memviz.js?v={ASSET_VER}" defer></script>
+<script src="{depth}assets/widgets.js?v={ASSET_VER}" defer></script>
+<script src="{depth}assets/app.js?v={ASSET_VER}" defer></script>
 </body>
 </html>"""
 
@@ -834,7 +845,7 @@ Wrong answers go into your <b>review deck</b>.</p>
 <div id="arena"></div>
 """
     (OUT / "arena.html").write_text(page("Practice Arena", arena, nav, "",
-                                         extra_head='<script src="assets/quizbank.js" defer></script>', page_id="arena"))
+                                         extra_head='<script src="assets/quizbank.js?v='+ASSET_VER+'" defer></script>', page_id="arena"))
     prog = """
 <h1>Your progress</h1>
 <p class="lede">Your progress is stored only in this browser. Export it to move to another device.</p>
