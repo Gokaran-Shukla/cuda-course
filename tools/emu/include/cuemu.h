@@ -153,6 +153,7 @@ inline void run_block(const std::function<void()>& f) {
 }
 
 struct Cfg { dim3 g, b; size_t smem; void* stream; };
+inline std::vector<std::function<void()>>* capturing = nullptr;
 inline Cfg cfg(dim3 g, dim3 b, size_t smem = 0, const void* s = nullptr) { return Cfg{g, b, smem, (void*)s}; }
 
 inline void run(const Cfg& c, const std::function<void()>& f) {
@@ -176,7 +177,11 @@ template <class... P> struct Launch {
 template <class... P> Launch<P...> launch(Cfg c, void (*k)(P...)) { return Launch<P...>{c, k}; }
 template <class F> struct LaunchAny {
     Cfg c; F f;
-    template <class... A> void operator()(A&&... a) { auto args = std::make_tuple(std::decay_t<A>(a)...); run(c, [&] { std::apply(f, args); }); }
+    template <class... A> void operator()(A&&... a) {
+        auto args = std::make_tuple(std::decay_t<A>(a)...);
+        if (capturing) { Cfg cc = c; F ff = f; capturing->push_back([cc, ff, args]() mutable { run(cc, [&] { std::apply(ff, args); }); }); return; }
+        run(c, [&] { std::apply(f, args); });
+    }
 };
 template <class F> LaunchAny<F> launch_any(Cfg c, F f) { return LaunchAny<F>{c, f}; }
 
@@ -344,12 +349,18 @@ inline cudaError_t cudaFree(void* p) {
 }
 inline cudaError_t cudaFreeHost(void* p) { return cudaFree(p); }
 inline cudaError_t cudaMemcpy(void* d, const void* s, size_t n, cudaMemcpyKind) { std::memmove(d, s, n); return cudaSuccess; }
-inline cudaError_t cudaMemcpyAsync(void* d, const void* s, size_t n, cudaMemcpyKind k, cudaStream_t = nullptr) { return cudaMemcpy(d, s, n, k); }
+inline cudaError_t cudaMemcpyAsync(void* d, const void* s, size_t n, cudaMemcpyKind k, cudaStream_t = nullptr) {
+    if (cuemu::capturing) { cuemu::capturing->push_back([=] { cudaMemcpy(d, s, n, k); }); return cudaSuccess; }
+    return cudaMemcpy(d, s, n, k);
+}
 inline cudaError_t cudaMemcpy2D(void* d, size_t dp, const void* s, size_t sp, size_t w, size_t h, cudaMemcpyKind) {
     for (size_t r = 0; r < h; r++) std::memcpy((char*)d + r * dp, (const char*)s + r * sp, w); return cudaSuccess;
 }
 inline cudaError_t cudaMemset(void* d, int v, size_t n) { std::memset(d, v, n); return cudaSuccess; }
-inline cudaError_t cudaMemsetAsync(void* d, int v, size_t n, cudaStream_t = nullptr) { return cudaMemset(d, v, n); }
+inline cudaError_t cudaMemsetAsync(void* d, int v, size_t n, cudaStream_t = nullptr) {
+    if (cuemu::capturing) { cuemu::capturing->push_back([=] { cudaMemset(d, v, n); }); return cudaSuccess; }
+    return cudaMemset(d, v, n);
+}
 template <class T> inline cudaError_t cudaMemcpyToSymbol(T& sym, const void* s, size_t n, size_t off = 0, cudaMemcpyKind = cudaMemcpyHostToDevice) {
     std::memcpy((char*)&sym + off, s, n); return cudaSuccess;
 }
@@ -411,6 +422,23 @@ inline cudaError_t cudaStreamQuery(cudaStream_t) { return cudaSuccess; }
 inline cudaError_t cudaStreamWaitEvent(cudaStream_t, cudaEvent_t, unsigned = 0) { return cudaSuccess; }
 typedef void (*cudaHostFn_t)(void*);
 inline cudaError_t cudaLaunchHostFunc(cudaStream_t, cudaHostFn_t f, void* d) { f(d); return cudaSuccess; }
+struct CUgraph_st { std::vector<std::function<void()>> ops; };
+struct CUgraphExec_st { std::vector<std::function<void()>> ops; };
+typedef CUgraph_st* cudaGraph_t;
+typedef CUgraphExec_st* cudaGraphExec_t;
+enum cudaStreamCaptureMode { cudaStreamCaptureModeGlobal = 0, cudaStreamCaptureModeThreadLocal = 1, cudaStreamCaptureModeRelaxed = 2 };
+inline cudaError_t cudaStreamBeginCapture(cudaStream_t, cudaStreamCaptureMode = cudaStreamCaptureModeGlobal) {
+    if (cuemu::capturing) return cudaErrorInvalidValue;
+    cuemu::capturing = new std::vector<std::function<void()>>(); return cudaSuccess;
+}
+inline cudaError_t cudaStreamEndCapture(cudaStream_t, cudaGraph_t* g) {
+    if (!cuemu::capturing) return cudaErrorInvalidValue;
+    *g = new CUgraph_st{std::move(*cuemu::capturing)}; delete cuemu::capturing; cuemu::capturing = nullptr; return cudaSuccess;
+}
+inline cudaError_t cudaGraphInstantiate(cudaGraphExec_t* e, cudaGraph_t g, unsigned long long = 0) { *e = new CUgraphExec_st{g->ops}; return cudaSuccess; }
+inline cudaError_t cudaGraphLaunch(cudaGraphExec_t e, cudaStream_t = nullptr) { for (auto& op : e->ops) op(); return cuemu::last_error; }
+inline cudaError_t cudaGraphDestroy(cudaGraph_t g) { delete g; return cudaSuccess; }
+inline cudaError_t cudaGraphExecDestroy(cudaGraphExec_t e) { delete e; return cudaSuccess; }
 inline cudaError_t cudaEventCreate(cudaEvent_t* e) { *e = new CUevent_st{std::chrono::steady_clock::now()}; return cudaSuccess; }
 inline cudaError_t cudaEventCreateWithFlags(cudaEvent_t* e, unsigned) { return cudaEventCreate(e); }
 inline cudaError_t cudaEventDestroy(cudaEvent_t e) { delete e; return cudaSuccess; }
