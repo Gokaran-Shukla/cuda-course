@@ -36,7 +36,7 @@
       `<span class="mv-name">${esc(cell.name)}</span><span class="mv-type">${esc(cell.type)}</span>${valueHtml(cell, key)}</div>`;
   }
 
-  function stepHtml(st) {
+  function stepHtml(st, anyDev) {
     const frames = st.stack.map((f, i) => `<div class="mv-frame${i === st.stack.length - 1 ? " top" : ""}">` +
       `<div class="mv-fname">${esc(f.name)}()</div>` +
       (f.vars.length ? f.vars.map((c) => rowHtml(c, `${f.name}.${c.name}`)).join("") : '<div class="mv-empty">no locals</div>') + `</div>`).join("");
@@ -44,9 +44,14 @@
       `<div class="mv-bname">${esc(c.type)}${c.freed ? ' <span class="mv-freed">freed</span>' : ""}</div>` +
       `<div class="mv-bbody">${valueHtml(c, c.name)}</div></div>`).join("");
     const stat = st.static.map((c) => rowHtml(c, c.name)).join("");
-    return `<div class="mv-col mv-stack"><div class="mv-title">Stack <span class="muted">(grows ↓)</span></div>${frames || '<div class="mv-empty">empty</div>'}</div>` +
-      `<div class="mv-col mv-right"><div class="mv-title">Heap</div>${heap || '<div class="mv-empty">nothing allocated</div>'}` +
-      (stat ? `<div class="mv-title">Static data</div><div class="mv-frame static">${stat}</div>` : "") + `</div>`;
+    const dev = (st.device || []).map((c) => `<div class="mv-block device${c.freed ? " freed" : ""}${c.changed ? " changed" : ""}" data-key="${esc(c.name)}">` +
+      `<div class="mv-bname">${esc(c.type)}${c.freed ? ' <span class="mv-freed">freed</span>' : ""}</div>` +
+      `<div class="mv-bbody">${valueHtml(c, c.name)}</div></div>`).join("");
+    const gpu = (st.device && st.device.length) || anyDev;
+    return `<div class="mv-col mv-stack"><div class="mv-title">${gpu ? "Host (CPU) stack" : "Stack"} <span class="muted">(grows ↓)</span></div>${frames || '<div class="mv-empty">empty</div>'}</div>` +
+      `<div class="mv-col mv-right"><div class="mv-title">${gpu ? "Host heap (CPU RAM)" : "Heap"}</div>${heap || '<div class="mv-empty">nothing allocated</div>'}` +
+      (stat ? `<div class="mv-title">Static data</div><div class="mv-frame static">${stat}</div>` : "") + `</div>` +
+      (gpu ? `<div class="mv-col mv-device"><div class="mv-title">GPU global memory</div>${dev || '<div class="mv-empty">nothing allocated</div>'}</div>` : "");
   }
 
   function drawArrows(memEl, svg) {
@@ -110,7 +115,7 @@
     function show(k) {
       i = Math.max(0, Math.min(steps.length - 1, k));
       const st = steps[i];
-      cols.innerHTML = stepHtml(st);
+      cols.innerHTML = stepHtml(st, steps.some((x) => x.device && x.device.length));
       cap.innerHTML = (st.line ? `<span class="mv-line">line ${st.line}</span> ` : "") + esc(st.caption || "");
       no.textContent = `step ${i + 1} / ${steps.length}`;
       slider.value = i;

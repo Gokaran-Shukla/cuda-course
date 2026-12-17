@@ -466,3 +466,6 @@ pre.ptx { max-height: 420px; overflow: auto; font-size: 12px; }
 .oc-bar { display: grid; grid-template-columns: 140px 1fr 80px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
 .oc-bar > div { height: 12px; background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 6px; overflow: hidden; }
 .oc-bar i { display: block; height: 100%; border-radius: 6px; }
+.mv-cols:has(.mv-device) { grid-template-columns: minmax(150px, auto) minmax(150px, auto) minmax(150px, 1fr); gap: 56px; }
+.mv-device .mv-block { display: block; width: fit-content; border-color: #3f7d00; background: color-mix(in srgb, #76b900 10%, var(--bg)); }
+.mv-device .mv-title { color: #3f7d00; }
