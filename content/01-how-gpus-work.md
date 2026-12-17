@@ -251,6 +251,8 @@ nvcc --ptx kernel.cu -o kernel.ptx                     # just emit PTX
 cuobjdump -sass app                                    # disassemble the SASS in a binary
 ```
 
+**About the in-browser GPU.** The ▶ Run buttons in this course send your code to Compiler Explorer, which compiles it with `nvcc -arch=sm_75` and runs it on an **NVIDIA Tesla T4**: compute capability 7.5, 40 SMs, 1024 threads per SM, 48 KiB of shared memory per block, 4 MiB of L2 and about 15 GiB of memory. Features that need a newer GPU (bf16 tensor cores, thread-block clusters, TMA) are compiled but not run there; those examples say so.
+
 Press **PTX** on the next example to see what one line of CUDA becomes. You'll recognise `ld.global` (load from global memory), `fma.rn.f32` (fused multiply-add) and `st.global`. The special registers `%ctaid.x`, `%ntid.x` and `%tid.x` are `blockIdx.x`, `blockDim.x` and `threadIdx.x`: CTA, "cooperative thread array", is the hardware name for a block.
 
 ```cuda
