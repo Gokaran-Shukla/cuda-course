@@ -174,6 +174,11 @@ template <class... P> struct Launch {
     template <class... A> void operator()(A&&... a) { auto args = std::make_tuple(P(a)...); run(c, [&] { std::apply(k, args); }); }
 };
 template <class... P> Launch<P...> launch(Cfg c, void (*k)(P...)) { return Launch<P...>{c, k}; }
+template <class F> struct LaunchAny {
+    Cfg c; F f;
+    template <class... A> void operator()(A&&... a) { auto args = std::make_tuple(std::decay_t<A>(a)...); run(c, [&] { std::apply(f, args); }); }
+};
+template <class F> LaunchAny<F> launch_any(Cfg c, F f) { return LaunchAny<F>{c, f}; }
 
 inline unsigned lane() { return fibers[cur].lin % 32; }
 inline unsigned warp_base() { return fibers[cur].lin - fibers[cur].lin % 32; }

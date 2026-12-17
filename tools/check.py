@@ -27,7 +27,7 @@ from cuemu import emulate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = (ROOT / "assets" / "harness.cuh").read_text()
-NVCC = ["nvcc", "-std=c++17", "-O2", "-arch=sm_70", "-ccbin", "g++-12", "-Xcompiler", "-Wall",
+NVCC = ["nvcc", "-std=c++17", "-O2", "--extended-lambda", "-arch=sm_70", "-ccbin", "g++-12", "-Xcompiler", "-Wall",
         "-lcublas", "-lcurand", "-lcufft"]
 
 
