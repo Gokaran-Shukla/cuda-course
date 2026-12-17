@@ -429,4 +429,6 @@ template <class... P> inline cudaError_t cudaOccupancyMaxPotentialBlockSize(int*
     *block = 256; *grid = 108 * 8; return cudaSuccess;
 }
 template <class F> inline cudaError_t cudaFuncSetAttribute(F, int, int) { return cudaSuccess; }
+struct cudaFuncAttributes { size_t sharedSizeBytes = 0, constSizeBytes = 0, localSizeBytes = 0; int maxThreadsPerBlock = 1024, numRegs = 32, ptxVersion = 75, binaryVersion = 75, cacheModeCA = 0, maxDynamicSharedSizeBytes = 49152, preferredShmemCarveout = -1; };
+template <class F> inline cudaError_t cudaFuncGetAttributes(cudaFuncAttributes* a, F) { *a = cudaFuncAttributes{}; return cudaSuccess; }
 constexpr int cudaFuncAttributeMaxDynamicSharedMemorySize = 8;
