@@ -278,6 +278,13 @@ inline float __powf(float a, float b) { return std::pow(a, b); }
 inline float __fdividef(float a, float b) { return a / b; }
 inline float __saturatef(float x) { return x < 0 ? 0.f : (x > 1 ? 1.f : x); }
 inline float rsqrtf(float x) { return 1.0f / std::sqrt(x); }
+using std::isnan; using std::isinf; using std::isfinite; using std::signbit;
+inline int __float_as_int(float f) { int i; std::memcpy(&i, &f, 4); return i; }
+inline float __int_as_float(int i) { float f; std::memcpy(&f, &i, 4); return f; }
+inline unsigned __float_as_uint(float f) { unsigned i; std::memcpy(&i, &f, 4); return i; }
+inline float __uint_as_float(unsigned i) { float f; std::memcpy(&f, &i, 4); return f; }
+inline long long __double_as_longlong(double d) { long long i; std::memcpy(&i, &d, 8); return i; }
+inline double __longlong_as_double(long long i) { double d; std::memcpy(&d, &i, 8); return d; }
 inline double rsqrt(double x) { return 1.0 / std::sqrt(x); }
 inline float __fmaf_rn(float a, float b, float c) { return std::fma(a, b, c); }
 inline float __fadd_rn(float a, float b) { return a + b; }
@@ -347,7 +354,10 @@ template <class T> inline cudaError_t cudaMemcpyFromSymbol(void* d, const T& sym
 template <class T> inline cudaError_t cudaGetSymbolAddress(void** p, T& sym) { *p = (void*)&sym; return cudaSuccess; }
 inline cudaError_t cudaMemPrefetchAsync(const void*, size_t, int, cudaStream_t = nullptr) { return cudaSuccess; }
 inline cudaError_t cudaMemAdvise(const void*, size_t, cudaMemoryAdvise, int) { return cudaSuccess; }
-inline cudaError_t cudaMemGetInfo(size_t* f, size_t* t) { *f = (size_t)70 << 30; *t = (size_t)80 << 30; return cudaSuccess; }
+inline cudaError_t cudaMemGetInfo(size_t* f, size_t* t) {
+    size_t used = 0; for (auto& a : cuemu::allocs) used += a.second;
+    *t = (size_t)80 << 30; *f = ((size_t)79 << 30) - used; return cudaSuccess;
+}
 inline cudaError_t cudaDeviceSynchronize() { return cuemu::last_error; }
 inline cudaError_t cudaDeviceReset() { return cudaSuccess; }
 inline cudaError_t cudaSetDevice(int d) { return d == 0 ? cudaSuccess : (cuemu::last_error = cudaErrorInvalidDevice); }
