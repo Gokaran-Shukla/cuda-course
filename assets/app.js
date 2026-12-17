@@ -82,10 +82,16 @@
     }, timeoutMs);
     return j;
   }
+  // A program may request libraries or macros with a comment such as  // nvcc-flags: -lcublas -lcurand
+  const SAFE_FLAG = /^(-l(cublas|cublasLt|curand|cufft|cusparse|cusolver|nvToolsExt)|-D[A-Za-z_]\w*(=[\w.]+)?|--use_fast_math|-O[0-3]|-G|-lineinfo|-rdc=true|-lcudadevrt|-maxrregcount=\d+|-Xptxas=-v)$/;
+  function srcFlags(src) {
+    const m = /^\s*\/\/\s*nvcc-flags:\s*(.+)$/m.exec(src || "");
+    return m ? m[1].trim().split(/\s+/).filter((f) => SAFE_FLAG.test(f)) : [];
+  }
   const CRun = {
     id: 0,
     async run(src, { stdin = "", extra = [], timeoutMs = 60000 } = {}) {
-      const flags = BASE_FLAGS.concat(extra);
+      const flags = BASE_FLAGS.concat(extra, srcFlags(src));
       let lastErr;
       for (let k = 0; k < NVCC_IDS.length; k++) {
         const id = NVCC_IDS[(this.id + k) % NVCC_IDS.length];
