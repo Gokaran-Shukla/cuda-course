@@ -3,7 +3,7 @@ title: Matrix Multiplication, from Naive to Register-Blocked
 part: Part III · Parallel Algorithms and Patterns ★
 focus: ★★★ Core
 time: 16 h
-summary: Dense matrix multiplication (GEMM) is the most important kernel in scientific computing and deep learning, and the clearest example of turning a memory-bound computation into a compute-bound one. Arithmetic intensity and the roofline model; the naive kernel and why it reads each element thousands of times; shared-memory tiling and the reuse it buys; register blocking, where each thread computes a small tile of outputs and reuses operands in registers; vectorised loads, transposed operands and the choice of tile sizes; matrix–vector products and why they stay memory-bound; and when to call cuBLAS. Project: an SGEMM ladder on the T4, from about 0.2 to over 3 TFLOP/s, measured against cuBLAS.
+summary: Dense matrix multiplication (GEMM) is the most important kernel in scientific computing and deep learning, and the clearest example of turning a memory-bound computation into a compute-bound one. Arithmetic intensity and the roofline model; the naive kernel and why it reads each element thousands of times; shared-memory tiling and the reuse it buys; register blocking, where each thread computes a small tile of outputs and reuses operands in registers; vectorised loads, transposed operands and the choice of tile sizes; matrix–vector products and why they stay memory-bound; and when to call cuBLAS. Project: an SGEMM ladder on the T4, from 0.33 to 4.3 TFLOP/s, more than half the GPU's peak.
 ---
 
 C = A·B with A of size M × K and B of size K × N costs 2·M·N·K floating-point operations (a multiply and an add per term) while touching only (M·K + K·N + M·N) values. For square matrices of size N that's 2N³ operations on 3N² numbers: the work grows much faster than the data. That's what makes GEMM the one kernel that can actually run at a GPU's peak arithmetic speed, provided each value loaded from memory is reused many times. This module shows how, step by step.
@@ -483,7 +483,7 @@ int main() {
 
 ## 15.5 When to use cuBLAS
 
-For any standard GEMM, use **cuBLAS** (`cublasSgemm`, `cublasGemmEx` for mixed precision, `cublasLt` for fused epilogues). It contains hand-tuned kernels for every GPU generation, uses tensor cores automatically when the data types allow, and picks kernels by matrix shape. One catch: cuBLAS assumes **column-major** storage (the Fortran convention). For row-major C = A·B, compute Cᵀ = Bᵀ·Aᵀ, which in column-major terms means passing B first:
+For any standard GEMM, use **cuBLAS** (you'll need your own machine: the browser runner can compile programs that use the CUDA libraries but can't execute them) (`cublasSgemm`, `cublasGemmEx` for mixed precision, `cublasLt` for fused epilogues). It contains hand-tuned kernels for every GPU generation, uses tensor cores automatically when the data types allow, and picks kernels by matrix shape. One catch: cuBLAS assumes **column-major** storage (the Fortran convention). For row-major C = A·B, compute Cᵀ = Bᵀ·Aᵀ, which in column-major terms means passing B first:
 
 ```cuda norun
 // row-major C (M x N) = A (M x K) * B (K x N), using column-major cuBLAS
@@ -512,24 +512,21 @@ When is writing your own GEMM kernel worthwhile?
 
 ## Module project: the SGEMM ladder
 
-**Goal.** Multiply two 2048 × 2048 matrices (17.2 GFLOP) with four kernels and compare them with cuBLAS on the T4:
+**Goal.** Multiply two 2048 × 2048 matrices (17.2 GFLOP) with four kernels of increasing sophistication, and measure them on the T4:
 
 1. `naive`: one output per thread;
 2. `tiled32`: 32 × 32 shared-memory tiles;
 3. `reg4x4`: 64 × 64 block tiles, 8-wide K tiles, 256 threads each computing a 4 × 4 output tile in registers;
-4. `reg8x8`: 128 × 128 block tiles, 8-wide K tiles, 256 threads each computing an 8 × 8 tile, with `float4` loads and A transposed in shared memory;
-5. `cuBLAS`: `cublasSgemm` (column-major trick of §15.5).
+4. `reg8x8`: 128 × 128 block tiles, 8-wide K tiles, 256 threads each computing an 8 × 8 tile, with `float4` loads and A transposed in shared memory.
 
-Each kernel is checked against cuBLAS (max relative error) and timed with events. The program starts with `// nvcc-flags: -lcublas`, which tells this course's runner to link cuBLAS.
+Each kernel is checked against 2000 randomly chosen elements of C computed in double precision on the CPU, and timed with events. (The browser runner can't execute programs that use cuBLAS, so the library comparison is left for your own machine: add the `cublasSgemm` call of §15.5 and build with `-lcublas`.)
 
 :::answer Full solution with line-by-line explanation
 ```cuda gpu
-// nvcc-flags: -lcublas
 #include <cstdio>
 #include <cmath>
 #include <vector>
 #include <algorithm>
-#include <cublas_v2.h>
 
 __global__ void naive(const float *A, const float *B, float *C, int N) {
     int col = blockIdx.x * blockDim.x + threadIdx.x, row = blockIdx.y * blockDim.y + threadIdx.y;
@@ -623,25 +620,28 @@ int main() {
     unsigned s = 1;
     for (auto *v : {&hA, &hB})
         for (float &x : *v) { s = s * 1664525u + 1013904223u; x = (s >> 9) / 8388608.0f - 0.5f; }
-    float *A, *B, *C, *R;
-    cudaMalloc(&A, N * N * 4); cudaMalloc(&B, N * N * 4); cudaMalloc(&C, N * N * 4); cudaMalloc(&R, N * N * 4);
+    float *A, *B, *C;
+    cudaMalloc(&A, N * N * 4); cudaMalloc(&B, N * N * 4); cudaMalloc(&C, N * N * 4);
     cudaMemcpy(A, hA.data(), N * N * 4, cudaMemcpyHostToDevice);
     cudaMemcpy(B, hB.data(), N * N * 4, cudaMemcpyHostToDevice);
-    cublasHandle_t h;
-    cublasCreate(&h);
-    const float one = 1.0f, zero = 0.0f;
-    auto cublas = [&](float *out) { cublasSgemm(h, CUBLAS_OP_N, CUBLAS_OP_N, N, N, N, &one, B, N, A, N, &zero, out, N); };
-    cublas(R);
-    std::vector<float> ref(N * N), got(N * N);
-    cudaMemcpy(ref.data(), R, N * N * 4, cudaMemcpyDeviceToHost);
-
+    const int samples = 2000;
+    std::vector<int> si(samples), sj(samples);
+    std::vector<double> ref(samples);
+    for (int t = 0; t < samples; t++) {
+        s = s * 1664525u + 1013904223u; si[t] = s % N;
+        s = s * 1664525u + 1013904223u; sj[t] = s % N;
+        double d = 0;
+        for (int k = 0; k < N; k++) d += (double)hA[si[t] * N + k] * hB[k * N + sj[t]];
+        ref[t] = d;
+    }
+    std::vector<float> got(N * N);
     cudaEvent_t e0, e1;
     cudaEventCreate(&e0); cudaEventCreate(&e1);
     auto bench = [&](const char *name, auto launch) {
         launch();
         cudaMemcpy(got.data(), C, N * N * 4, cudaMemcpyDeviceToHost);
         double err = 0;
-        for (int i = 0; i < N * N; i += 97) err = std::max(err, (double)std::fabs(got[i] - ref[i]) / (std::fabs(ref[i]) + 1));
+        for (int t = 0; t < samples; t++) err = std::max(err, std::fabs(got[si[t] * N + sj[t]] - ref[t]) / (std::fabs(ref[t]) + 1));
         float best = 1e30f;
         for (int r = 0; r < 3; r++) {
             cudaEventRecord(e0); launch(); cudaEventRecord(e1); cudaEventSynchronize(e1);
@@ -653,24 +653,34 @@ int main() {
     bench("tiled32", [&] { tiled32<<<dim3(N / 32, N / 32), dim3(32, 32)>>>(A, B, C, N); });
     bench("reg4x4", [&] { reg4x4<<<dim3(N / 64, N / 64), 256>>>(A, B, C, N); });
     bench("reg8x8", [&] { reg8x8<<<dim3(N / 128, N / 128), 256>>>(A, B, C, N); });
-    bench("cuBLAS", [&] { cublas(C); });
-    cublasDestroy(h);
-    cudaFree(A); cudaFree(B); cudaFree(C); cudaFree(R);
+    cudaFree(A); cudaFree(B); cudaFree(C);
 }
 ```
-- **L1** Tells the course's runner (and your own build) to link cuBLAS: `nvcc … -lcublas`.
-- **L8–L13** The naive kernel, for square N divisible by 16 (no bounds checks needed).
-- **L15–L29** 32 × 32 shared-memory tiles (§15.3), with an unrolled inner loop.
-- **L31–L57** Register blocking with 4 × 4 outputs per thread. **L32**: tiles of 64 rows × 8 k of A and 8 k × 64 columns of B. **L33**: the 256 threads form a 16 × 16 grid, each owning a 4 × 4 patch of the 64 × 64 output tile. **L37–L42**: each thread loads two elements of each tile; A is stored **transposed** (`As[k][row]`), so that a thread's four A values for a given k are contiguous. **L45–L53**: for each k, load 4 values of A and 4 of B into registers, then do 16 FMAs, 8 shared loads for 16 FMAs. **L56–L57**: write the 16 outputs.
-- **L60–L91** 8 × 8 outputs per thread on a 128 × 128 tile: each thread does 64 FMAs per 16 shared loads, and four `float4` loads replace sixteen scalar ones. **L68–L70**: each thread loads one `float4` of A (4 consecutive k of one row), scattering it transposed into `As`, and one `float4` of B. **L72–L83**: per k, four 16-byte shared loads fill `a[8]` and `b[8]`, then 64 FMAs. **L86–L90**: write each row of the 8 × 8 patch as two `float4` stores. `__launch_bounds__(256)` lets the compiler use up to 255 registers, enough for the 64 accumulators plus operands.
-- **L94–L103** Random matrices in [−0.5, 0.5) and device buffers.
-- **L104–L110** cuBLAS: compute the reference result once. The call computes Bᵀ·Aᵀ in column-major terms, which is row-major A·B (§15.5).
-- **L112–L125** A benchmark helper: run once, compare a sample of the output with cuBLAS, then time the best of three runs and report GFLOP/s.
-- **L126–L130** Five contestants.
+- **L1–L4** Headers.
+- **L6–L11** The naive kernel, for square N divisible by 16 (no bounds checks needed).
+- **L13–L27** 32 × 32 shared-memory tiles (§15.3), with an unrolled inner loop.
+- **L29–L56** Register blocking with 4 × 4 outputs per thread. **L30**: tiles of 64 rows × 8 k of A and 8 k × 64 columns of B. **L31**: the 256 threads form a 16 × 16 grid, each owning a 4 × 4 patch of the 64 × 64 output tile. **L35–L40**: each thread loads two elements of each tile; A is stored **transposed** (`As[k][row]`), so that a thread's four A values for a given k are contiguous. **L43–L51**: for each k, load 4 values of A and 4 of B into registers, then do 16 FMAs: 8 shared loads for 16 FMAs. **L54–L55**: write the 16 outputs.
+- **L58–L89** 8 × 8 outputs per thread on a 128 × 128 tile: each thread does 64 FMAs per 16 shared loads, and four `float4` loads replace sixteen scalar ones. **L66–L68**: each thread loads one `float4` of A (4 consecutive k of one row), scattering it transposed into `As`, and one `float4` of B. **L70–L81**: per k, four 16-byte shared loads fill `a[8]` and `b[8]`, then 64 FMAs. **L84–L88**: each row of the 8 × 8 patch is written as two `float4` stores. `__launch_bounds__(256)` lets the compiler use up to 255 registers, enough for the 64 accumulators plus operands.
+- **L92–L101** Random matrices in [−0.5, 0.5) and device buffers.
+- **L102–L111** The reference: 2000 random elements of C, each a 2048-term dot product computed in double precision on the CPU.
+- **L112–L126** A benchmark helper: run once and check the sampled elements, then time the best of three runs and report GFLOP/s.
+- **L127–L130** The four contestants.
 
 On the Tesla T4 behind the browser runner, a run printed:
 
 ```text
+naive       52.30 ms      328 GFLOP/s  max rel. error 1.1e-05
+tiled32     15.97 ms     1075 GFLOP/s  max rel. error 1.1e-05
+reg4x4       5.51 ms     3118 GFLOP/s  max rel. error 1.1e-05
+reg8x8       4.02 ms     4276 GFLOP/s  max rel. error 1.1e-05
 ```
 
+Each rung is a big step:
+
+- **naive → tiled32: 3.3×.** Shared-memory tiles cut global traffic 32-fold, and the caches had already been absorbing much of the naive kernel's reuse.
+- **tiled32 → reg4x4: 2.9×.** With one output per thread, the tiled kernel's inner loop does two shared-memory loads per FMA and is limited by shared-memory bandwidth. Sixteen outputs per thread reverse that ratio.
+- **reg4x4 → reg8x8: 1.4×.** 64 outputs per thread, `float4` loads and larger tiles reach **4.3 TFLOP/s, 53% of the T4's 8.1 TFLOP/s peak**, 13× faster than the naive kernel.
+- All four agree with the double-precision reference to about 10⁻⁵ relative error, as expected for 2048-term float dot products.
+
+The remaining gap to the peak is what the techniques of §15.4 close: double buffering to overlap loads with arithmetic, warp tiling, and tuning tile sizes for the T4. cuBLAS's SGEMM typically reaches 70–90% of a GPU's FP32 peak on large matrices; and in FP16, the T4's tensor cores offer 65 TFLOP/s, eight times the FP32 peak (Module 23).
 :::
