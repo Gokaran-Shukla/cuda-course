@@ -1,13 +1,13 @@
 # CUDA Mastery: from your first kernel to near-peak GPU code
 
-An exhaustive, interactive, open CUDA course in **27 modules (~310 hours)**. It starts at a first `__global__` function and works up through:
+An exhaustive, interactive, open CUDA course in **28 modules (~320 hours)**. It starts at a first `__global__` function and works up through:
 
 - how GPUs work: threads, blocks, warps and SMs, divergence and occupancy;
 - the memory hierarchy, from coalesced global memory through shared memory and bank conflicts to registers and spills;
 - the core parallel algorithms (reduction, scan, histograms, radix sort, matrix multiplication, stencils, sparse matrices and graphs), each built step by step from naive to fast and measured;
 - performance analysis with the roofline model and Nsight, streams and CUDA graphs, unified memory and multiple GPUs;
 - the CUDA libraries, persistent and cooperative kernels, dynamic parallelism, floating point, mixed precision and tensor cores;
-- scientific computing (N-body, molecular dynamics, Monte Carlo), CUDA from Python, a neural network trained from scratch, and professional practice.
+- scientific computing (N-body, molecular dynamics, Monte Carlo), CUDA from Python, a neural network trained from scratch, professional practice, and the specialised APIs (textures and surfaces, the driver API, NVRTC run-time compilation, graphics interop, virtual memory management, the Nsight GUIs).
 
 **▶ Open the course website: https://gokaran-shukla.github.io/cuda-course/**
 
@@ -18,8 +18,8 @@ An exhaustive, interactive, open CUDA course in **27 modules (~310 hours)**. It 
 - **Heavy use of graphics:**
   - **interactive widgets**: the thread/block/warp map, coalescing (which 32-byte sectors a warp touches), shared-memory banks and conflicts, an occupancy calculator, the roofline model with the T4's measured limits, the reduction tree and IEEE-754 floats;
   - diagrams and tables for every key idea: the SM, warp scheduling, tiling, scans, pipelines, streams.
-- **A quiz after every concept**: 223 questions, single-answer and multiple-answer, each with an explanation.
-- **109 auto-graded coding exercises, one per concept.** Write CUDA in the browser, press ▶ Run tests, and see which checks pass. Every starter contains a classic bug (a race, an off-by-one, a missing barrier, a wrong stride), and every exercise is followed by a **full line-by-line explanation** of the solution.
+- **A quiz after every concept**: 233 questions, single-answer and multiple-answer, each with an explanation.
+- **112 auto-graded coding exercises, one per concept.** Write CUDA in the browser, press ▶ Run tests, and see which checks pass. Every starter contains a classic bug (a race, an off-by-one, a missing barrier, a wrong stride), and every exercise is followed by a **full line-by-line explanation** of the solution.
 - **An ambitious project after every module**, with a complete solution explained line by line:
   - a Mandelbrot renderer, an image-processing pipeline, a GPU-resident heat-equation solver, a debugging toolkit, a mini Thrust;
   - an SM simulator, a memory-access laboratory, a tiled Gaussian blur, a lock-free k-mer counter, an FIR filter bank, a warp-per-row softmax;
@@ -66,6 +66,7 @@ An exhaustive, interactive, open CUDA course in **27 modules (~310 hours)**. It 
 | 25 | GPU Programming from Python: Numba, CuPy and PyTorch | Part VI |
 | 26 | Capstone: Training a Neural Network from Scratch | Part VI |
 | 27 | CUDA in Practice: Builds, Tools, Testing and Portability | Part VI |
+| 28 | Specialised APIs: Textures, Surfaces, the Driver API, NVRTC, Interop and Virtual Memory | Part VI |
 
 ★ marks the core of the course (Parts II and III, about half of the hours). See the study plan on the website for the weighting, paces and the method.
 

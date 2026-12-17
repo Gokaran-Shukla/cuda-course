@@ -1,15 +1,15 @@
 ## Study plan and how the course is weighted
 
-The course runs to about **310 hours** and is deliberately **unequal**. A CUDA program is easy to write and hard to make fast, and what makes it fast is understanding the machine: how threads are grouped into warps and scheduled on SMs, and how data moves between global memory, caches, shared memory and registers. So the heaviest weight goes to Part II (the execution and memory model) and Part III (the parallel algorithms built on it), which together make up half of the course. Every module asks the same two questions: **where does the data live, and how many bytes have to move?**
+The course runs to about **320 hours** and is deliberately **unequal**. A CUDA program is easy to write and hard to make fast, and what makes it fast is understanding the machine: how threads are grouped into warps and scheduled on SMs, and how data moves between global memory, caches, shared memory and registers. So the heaviest weight goes to Part II (the execution and memory model) and Part III (the parallel algorithms built on it), which together make up half of the course. Every module asks the same two questions: **where does the data live, and how many bytes have to move?**
 
 | Part | Modules | Level | Hours | Share |
 |---|---|---|---|---|
-| I · Foundations | 01–05 | Beginner | 52 h | 17% |
-| II · The GPU Execution and Memory Model ★ | 06–11 | Core | 70 h | 23% |
-| III · Parallel Algorithms and Patterns ★ | 12–17 | Core | 82 h | 27% |
+| I · Foundations | 01–05 | Beginner | 52 h | 16% |
+| II · The GPU Execution and Memory Model ★ | 06–11 | Core | 70 h | 22% |
+| III · Parallel Algorithms and Patterns ★ | 12–17 | Core | 82 h | 26% |
 | IV · Performance Engineering and Concurrency | 18–20 | Advanced | 29 h | 9% |
 | V · Libraries, Advanced Features and Numerics | 21–23 | Advanced | 32 h | 10% |
-| VI · Applications and Practice | 24–27 | Expert | 43 h | 14% |
+| VI · Applications and Practice | 24–28 | Expert | 53 h | 17% |
 
 **Choose a pace**
 
