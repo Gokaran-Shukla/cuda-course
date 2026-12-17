@@ -327,7 +327,7 @@ def parse_mem(eid: str, lines: list[str]) -> dict:
             body = ln[1:].strip()
             m = re.match(r"^(\d+)\s*\|\s*(.*)$", body)
             line_no, cap = (int(m.group(1)), m.group(2)) if m else (None, body)
-            cur = {"line": line_no, "caption": cap, "stack": [], "heap": [], "static": []}
+            cur = {"line": line_no, "caption": cap, "stack": [], "heap": [], "static": [], "device": []}
             steps.append(cur); region = None
             continue
         s = ln.strip()
@@ -335,7 +335,7 @@ def parse_mem(eid: str, lines: list[str]) -> dict:
         if m:
             region = {"name": m.group(1), "vars": []}
             cur["stack"].append(region); continue
-        if s in ("heap", "static"):
+        if s in ("heap", "static", "device"):
             region = s; continue
         m = re.match(r"^(#?[\w\"'.\\]+)\s*(\(freed\))?\s*:\s*(.+?)\s*(=|->)\s*(.*?)\s*(\*)?$", s)
         if not m:
@@ -354,6 +354,8 @@ def parse_mem(eid: str, lines: list[str]) -> dict:
             cell["v"] = rest
         if region == "heap":
             cur["heap"].append(cell)
+        elif region == "device":
+            cur["device"].append(cell)
         elif region == "static":
             cur["static"].append(cell)
         elif isinstance(region, dict):
