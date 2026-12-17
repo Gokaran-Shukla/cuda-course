@@ -558,7 +558,7 @@
                    "sm_89 (RTX 40xx, L4)": { thr: 1536, blk: 24, reg: 65536, smem: 100, warps: 48, regMax: 255 },
                    "sm_90 (H100)": { thr: 2048, blk: 32, reg: 65536, smem: 228, warps: 64, regMax: 255 } };
     el.innerHTML = `<div class="w-head"><span class="w-tag">Widget</span><b>Occupancy calculator</b></div>
-      <div class="w-row">GPU <select class="oc-g">${Object.keys(GPUS).map((k) => `<option${k.startsWith("sm_80") ? " selected" : ""}>${k}</option>`).join("")}</select></div>
+      <div class="w-row">GPU <select class="oc-g">${Object.keys(GPUS).map((k) => `<option${k.startsWith("sm_75") ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div class="w-row">threads/block <input class="oc-t" type="range" min="32" max="1024" step="32" value="${a.threads || 256}"> <b class="oc-tv"></b>
       registers/thread <input class="oc-r" type="range" min="16" max="255" value="${a.regs || 32}"> <b class="oc-rv"></b>
       shared mem/block <input class="oc-s" type="range" min="0" max="160" value="${a.smem || 0}"> <b class="oc-sv"></b> KiB</div>
