@@ -357,6 +357,49 @@
     let A, B, D, k, cur;
     const tab = el.querySelector(".ed-tab"), msg = el.querySelector(".ed-msg");
   
+  function init() {
+      A = el.querySelector(".ed-a").value.slice(0, 12); B = el.querySelector(".ed-b").value.slice(0, 12);
+      D = Array.from({ length: A.length + 1 }, (_, i) => Array.from({ length: B.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : null)));
+      k = 0; cur = null; draw("Row 0 and column 0 are filled: turning a prefix into the empty string (or back) costs its length.");
+    }
+    const cells = () => A.length * B.length;
+    function fillOne() {
+      if (k >= cells()) return false;
+      const i = Math.floor(k / B.length) + 1, j = (k % B.length) + 1; k++;
+      const same = A[i - 1] === B[j - 1], d = D[i - 1][j - 1] + (same ? 0 : 1), up = D[i - 1][j] + 1, lf = D[i][j - 1] + 1;
+      D[i][j] = Math.min(d, up, lf); cur = [i, j];
+      msg.innerHTML = `D[${i}][${j}]: '${esc(A[i - 1])}' vs '${esc(B[j - 1])}' — ↖ ${D[i - 1][j - 1]}${same ? " + 0 (match)" : " + 1 (replace)"} = ${d}, ↑ ${D[i - 1][j]} + 1 = ${up}, ← ${D[i][j - 1]} + 1 = ${lf} → <b>${D[i][j]}</b>`;
+      return true;
+    }
+    function path() { const P = new Set(); if (k < cells()) return P; let i = A.length, j = B.length; P.add(i + "," + j);
+      while (i > 0 || j > 0) { if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1)) { i--; j--; } else if (i > 0 && D[i][j] === D[i - 1][j] + 1) i--; else j--; P.add(i + "," + j); } return P; }
+    function draw(text) {
+      const P = path();
+      let h = `<tr><th></th><th>ε</th>${[...B].map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
+      for (let i = 0; i <= A.length; i++) {
+        h += `<tr><th>${i ? esc(A[i - 1]) : "ε"}</th>`;
+        for (let j = 0; j <= B.length; j++) {
+          let cls = D[i][j] === null ? "empty" : "";
+          if (cur && cur[0] === i && cur[1] === j) cls += " cur";
+          else if (cur && ((cur[0] - 1 === i && cur[1] - 1 === j) || (cur[0] - 1 === i && cur[1] === j) || (cur[0] === i && cur[1] - 1 === j))) cls += " dep";
+          if (P.has(i + "," + j)) cls += " path";
+          h += `<td class="${cls}">${D[i][j] === null ? "" : D[i][j]}</td>`;
+        }
+        h += "</tr>";
+      }
+      tab.innerHTML = h;
+      if (text) msg.innerHTML = text;
+      if (k >= cells() && A.length && B.length) msg.innerHTML += `<br><b>Edit distance = ${D[A.length][B.length]}</b>. The highlighted path from the bottom-right corner traces one optimal sequence of edits.`;
+    }
+    el.querySelector(".ed-step").onclick = () => { fillOne(); draw(); };
+    el.querySelector(".ed-row").onclick = () => { const r = Math.floor(k / Math.max(1, B.length)); while (k < cells() && Math.floor(k / B.length) === r) fillOne(); draw(); };
+    el.querySelector(".ed-all").onclick = () => { while (fillOne()); cur = null; draw(); };
+    el.querySelector(".ed-reset").onclick = init;
+    el.querySelectorAll("input").forEach((i) => (i.oninput = init));
+    init();
+  };
+
+
   /* -------------------------------------------- CUDA: grid / block / thread map */
   W.threadmap = (el, a) => {
     el.innerHTML = `<div class="w-head"><span class="w-tag">Widget</span><b>Grids, blocks, warps and threads</b></div>
@@ -631,49 +674,6 @@
     el.querySelector(".rt-s").oninput = () => { step = 0; render(); };
     render();
   };
-
-  function init() {
-      A = el.querySelector(".ed-a").value.slice(0, 12); B = el.querySelector(".ed-b").value.slice(0, 12);
-      D = Array.from({ length: A.length + 1 }, (_, i) => Array.from({ length: B.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : null)));
-      k = 0; cur = null; draw("Row 0 and column 0 are filled: turning a prefix into the empty string (or back) costs its length.");
-    }
-    const cells = () => A.length * B.length;
-    function fillOne() {
-      if (k >= cells()) return false;
-      const i = Math.floor(k / B.length) + 1, j = (k % B.length) + 1; k++;
-      const same = A[i - 1] === B[j - 1], d = D[i - 1][j - 1] + (same ? 0 : 1), up = D[i - 1][j] + 1, lf = D[i][j - 1] + 1;
-      D[i][j] = Math.min(d, up, lf); cur = [i, j];
-      msg.innerHTML = `D[${i}][${j}]: '${esc(A[i - 1])}' vs '${esc(B[j - 1])}' — ↖ ${D[i - 1][j - 1]}${same ? " + 0 (match)" : " + 1 (replace)"} = ${d}, ↑ ${D[i - 1][j]} + 1 = ${up}, ← ${D[i][j - 1]} + 1 = ${lf} → <b>${D[i][j]}</b>`;
-      return true;
-    }
-    function path() { const P = new Set(); if (k < cells()) return P; let i = A.length, j = B.length; P.add(i + "," + j);
-      while (i > 0 || j > 0) { if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1)) { i--; j--; } else if (i > 0 && D[i][j] === D[i - 1][j] + 1) i--; else j--; P.add(i + "," + j); } return P; }
-    function draw(text) {
-      const P = path();
-      let h = `<tr><th></th><th>ε</th>${[...B].map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
-      for (let i = 0; i <= A.length; i++) {
-        h += `<tr><th>${i ? esc(A[i - 1]) : "ε"}</th>`;
-        for (let j = 0; j <= B.length; j++) {
-          let cls = D[i][j] === null ? "empty" : "";
-          if (cur && cur[0] === i && cur[1] === j) cls += " cur";
-          else if (cur && ((cur[0] - 1 === i && cur[1] - 1 === j) || (cur[0] - 1 === i && cur[1] === j) || (cur[0] === i && cur[1] - 1 === j))) cls += " dep";
-          if (P.has(i + "," + j)) cls += " path";
-          h += `<td class="${cls}">${D[i][j] === null ? "" : D[i][j]}</td>`;
-        }
-        h += "</tr>";
-      }
-      tab.innerHTML = h;
-      if (text) msg.innerHTML = text;
-      if (k >= cells() && A.length && B.length) msg.innerHTML += `<br><b>Edit distance = ${D[A.length][B.length]}</b>. The highlighted path from the bottom-right corner traces one optimal sequence of edits.`;
-    }
-    el.querySelector(".ed-step").onclick = () => { fillOne(); draw(); };
-    el.querySelector(".ed-row").onclick = () => { const r = Math.floor(k / Math.max(1, B.length)); while (k < cells() && Math.floor(k / B.length) === r) fillOne(); draw(); };
-    el.querySelector(".ed-all").onclick = () => { while (fillOne()); cur = null; draw(); };
-    el.querySelector(".ed-reset").onclick = init;
-    el.querySelectorAll("input").forEach((i) => (i.oninput = init));
-    init();
-  };
-
 
   /* -------------------------------------------- cache simulator for 2D traversal */
   W.cachesim = (el, a) => {
