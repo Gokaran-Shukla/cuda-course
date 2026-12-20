@@ -127,3 +127,9 @@ python3 tools/build.py          # generate docs/
 ## Licence
 
 Course text and figures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Code: MIT. See `LICENSE`.
+
+## Author
+
+**Gokaran Shukla** — computational condensed matter physicist
+
+[GitHub](https://github.com/Gokaran-Shukla) · [Website](https://gokaran-shukla.github.io) · [Google Scholar](https://scholar.google.com/citations?user=ChR9ktYAAAAJ) · [ORCID](https://orcid.org/0000-0001-9332-3332)
