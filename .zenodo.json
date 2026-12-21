@@ -1,0 +1,24 @@
+{
+  "title": "CUDA Mastery: from your first kernel to near-peak GPU code",
+  "upload_type": "lesson",
+  "description": "An exhaustive, interactive, open CUDA course in 28 modules (~320 hours). It starts at a first global function and works up through:",
+  "creators": [
+    {
+      "name": "Shukla, Gokaran",
+      "orcid": "0000-0001-9332-3332",
+    }
+  ],
+  "license": "cc-by-4.0",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Gokaran-Shukla/cuda-course",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://gokaran-shukla.github.io/cuda-course/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}
