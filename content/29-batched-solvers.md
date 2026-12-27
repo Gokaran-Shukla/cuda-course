@@ -426,5 +426,19 @@ int main() {
 
 **`main`.** If Δx is halved and the time step too, r = D·Δt/Δx² doubles. The error must fall by a factor of 4.
 
-**Reading the results.** With a time step 80 times beyond the explicit limit (and 320 times on the finest grid) the solution is smooth, and the error falls by a factor of 4. Time per step on the large grid: the sweep along the rows is the slower half, because the threads of a warp are n floats apart. Exchange it for a transpose plus a second sweep along the columns, and measure whether it pays.
+Output on the T4:
+
+```text
+ 31 x  31 grid,  4 steps with r = 20
+  t = 0.0781, peak: 0.21393 exact, error 7.59e-04
+ 63 x  63 grid,  8 steps with r = 40
+  t = 0.0781, peak: 0.21393 exact, error 1.89e-04
+127 x 127 grid, 16 steps with r = 80
+  t = 0.0781, peak: 0.21393 exact, error 4.73e-05
+error ratios: 4.01 and 4.00 (second order: 4)
+  t = 0.0002, peak: 0.99624 exact, error 2.93e-09
+1023 x 1023 grid: 4.201 ms per time step
+```
+
+**Reading the results.** With a time step 80 times beyond the explicit limit (and 320 times on the finest grid) the solution is smooth, and the error falls by a factor of 4. A step on the large grid takes 4.2 ms, in which about 100 MB are read and written; that would need less than half a millisecond at full bandwidth. The sweep along the rows is the slower half, because the threads of a warp are n floats apart. Exchange it for a transpose plus a second sweep along the columns, and measure whether it pays.
 :::

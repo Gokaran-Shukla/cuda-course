@@ -69,7 +69,7 @@ Every module ends with **Fifty sources, one chapter**: what the sources agree on
 ## What makes it different
 
 - **Run and edit CUDA on a real GPU in your browser.** Examples compile with nvcc 12.9 and run on an NVIDIA Tesla T4 through Compiler Explorer. The page shows compiler errors and warnings, the program's output and its exit status, and a **PTX** button shows the generated assembly. Header-only libraries (Thrust, CUB, cooperative groups, WMMA) work too. Programs that need the shared CUDA libraries (cuBLAS, cuFFT, cuRAND, cuSPARSE) are checked by compiling them and are marked to run on your own machine.
-- **Real measurements, not claims.** Every module project that measures performance ran on the course's T4, and its real output is in the solution, including the surprises: a shared-memory "optimisation" that gains nothing, a run-to-run variation, an advice flag that made things slower in one run.
+- **Real measurements, not claims.** Module projects that measure performance ran on the course's T4, and their real output is in the solution (the timing of Module 30 is left for you to measure), including the surprises: a shared-memory "optimisation" that gains nothing, a run-to-run variation, an advice flag that made things slower in one run.
 - **Heavy use of graphics:**
   - **interactive widgets**: the thread/block/warp map, coalescing (which 32-byte sectors a warp touches), shared-memory banks and conflicts, an occupancy calculator, the roofline model with the T4's measured limits, the reduction tree and IEEE-754 floats;
   - diagrams and tables for every key idea: the SM, warp scheduling, tiling, scans, pipelines, streams.

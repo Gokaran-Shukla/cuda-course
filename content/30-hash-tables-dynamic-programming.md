@@ -414,5 +414,19 @@ int main() {
 
 **`cpu_score`** is written as differently as possible, with complete tables. A test that repeats the same code would repeat the same mistake.
 
+Output (the last line, with the time, depends on your GPU; run it to see):
+
+```text
+2000 sequences, 11871000 cells, scores different from the CPU: 0
+best hits (a perfect copy would have 120):
+  sequence 1723  score 105
+  sequence  923  score  98
+  sequence  523  score  86
+  sequence 1323  score  83
+  sequence  123  score  82
+  sequence  234  score  22
+  sequence  362  score  22
+```
+
 **Reading the results.** All the scores agree. The five relatives, 123, 523, 923, 1323 and 1723, are at the top, far above the best random sequence. Real programs reach much higher rates: they pack several cells into one register, and look the scores up in a table prepared for the query, the *query profile*.
 :::

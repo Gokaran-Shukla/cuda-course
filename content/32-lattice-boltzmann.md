@@ -323,7 +323,23 @@ int main() {
 
 **`channel`.** The force is chosen so that the maximum is 0.05. The velocity is read from the values *after* the collision, whose momentum already contains the full force; hence the minus sign. The time to reach the steady state is about H²/ν, some 1800 steps for the first τ.
 
+Output on the T4:
+
+```text
+  y =  0.5   u = 0.006055   exact 0.006055
+  y =  1.5   u = 0.016992   exact 0.016992
+  y =  2.5   u = 0.026367   exact 0.026367
+  y =  3.5   u = 0.034179   exact 0.034180
+  y =  4.5   u = 0.040429   exact 0.040430
+  y =  5.5   u = 0.045117   exact 0.045117
+  y =  6.5   u = 0.048242   exact 0.048242
+  y =  7.5   u = 0.049804   exact 0.049805
+tau = 0.9330: largest error 1.0e-05 of the maximum
+tau = 2.0000: largest error 4.3e-02 of the maximum
+1024 x 1024 cells: 3112 million updates per second, 224 GB/s
+```
+
 **Reading the results.** With the magic τ the profile agrees to the rounding error of single precision. With τ = 2 there's an error of several per cent: the wall isn't where one believes it to be. Many published simulations have this mistake, without anybody noticing.
 
-**The rate.** Compare the GB/s with the bandwidth that you measured in Module 7. If it's close, the kernel is as good as the memory allows. Only a smaller number of bytes per cell could make it faster.
+**The rate.** 224 GB/s is 70% of the peak of 320 GB/s, close to what the best streaming kernels of Module 7 reach. So the kernel is nearly as good as the memory allows. Only a smaller number of bytes per cell could make it faster.
 :::
