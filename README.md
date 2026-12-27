@@ -1,6 +1,6 @@
 # CUDA Mastery: from your first kernel to near-peak GPU code
 
-An exhaustive, interactive, open CUDA course in **28 modules (~320 hours)**. It starts at a first `__global__` function and works up through:
+An exhaustive, interactive, open CUDA course in **32 modules (~357 hours)**. It starts at a first `__global__` function and works up through:
 
 - how GPUs work: threads, blocks, warps and SMs, divergence and occupancy;
 - the memory hierarchy, from coalesced global memory through shared memory and bank conflicts to registers and spills;
@@ -11,6 +11,61 @@ An exhaustive, interactive, open CUDA course in **28 modules (~320 hours)**. It 
 
 **▶ Open the course website: https://gokaran-shukla.github.io/cuda-course/**
 
+## Built on fifty sources
+
+Every module ends with **Fifty sources, one chapter**: what the sources agree on about its topic, what each adds, and where they differ. The site's Book Map lists 106 chapters and links each to the sections that teach its main topics. The text, programs and exercises are original; nothing is copied from them.
+
+1. *Programming Massively Parallel Processors*, Wen-mei W. Hwu, David B. Kirk and Izzat El Hajj (3rd edition, 2017 (a 4th appeared in 2022))
+2. *CUDA by Example*, Jason Sanders and Edward Kandrot (2010)
+3. *The CUDA Handbook*, Nicholas Wilt (2013)
+4. *Professional CUDA C Programming*, John Cheng, Max Grossman and Ty McKercher (2014)
+5. *CUDA Programming*, Shane Cook (2012)
+6. *CUDA Application Design and Development*, Rob Farber (2011)
+7. *CUDA for Engineers*, Duane Storti and Mete Yurtoglu (2015)
+8. *Programming in Parallel with CUDA*, Richard Ansorge (2022)
+9. *Hands-On GPU Programming with Python and CUDA*, Brian Tuomanen (2018)
+10. *Multicore and GPU Programming*, Gerassimos Barlas (2nd edition, 2022)
+11. *GPU Parallel Program Development Using CUDA*, Tolga Soyata (2018)
+12. *Learn CUDA Programming*, Jaegeun Han and Bharatkumar Sharma (2019)
+13. *GPU Gems 3*, Hubert Nguyen (editor) (2007)
+14. *GPU Computing Gems, Emerald Edition*, Wen-mei W. Hwu (editor) (2011)
+15. *GPU Computing Gems, Jade Edition*, Wen-mei W. Hwu (editor) (2011)
+16. *General-Purpose Graphics Processor Architectures*, Tor M. Aamodt, Wilson Wai Lun Fung and Timothy G. Rogers (2018)
+17. *Computer Architecture: A Quantitative Approach*, John L. Hennessy and David A. Patterson (6th edition, 2017)
+18. *CUDA Fortran for Scientists and Engineers*, Gregory Ruetsch and Massimiliano Fatica (2nd edition, 2024)
+19. *Data Parallel C++ (the SYCL book)*, James Reinders and others (2nd edition, 2023)
+20. *Programming Your GPU with OpenMP*, Tom Deakin and Timothy G. Mattson (2023)
+21. *The Lattice Boltzmann Method*, Timm Krüger and others (2017)
+22. *Physically Based Rendering*, Matt Pharr, Wenzel Jakob and Greg Humphreys (4th edition, 2023)
+23. *Ray Tracing Gems*, Eric Haines and Tomas Akenine-Möller (editors) (2019)
+24. *Accuracy and Stability of Numerical Algorithms*, Nicholas J. Higham (2nd edition, 2002)
+25. *Iterative Methods for Sparse Linear Systems*, Yousef Saad (2nd edition, 2003)
+26. *Understanding Molecular Simulation*, Daan Frenkel and Berend Smit (3rd edition, 2023)
+27. *Introduction to Algorithms*, Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest and Clifford Stein (4th edition, 2022)
+28. *CUDA C++ Programming Guide*, NVIDIA (online)
+29. *CUDA C++ Best Practices Guide*, NVIDIA (online)
+30. *CUDA Runtime and Driver API reference*, NVIDIA (online)
+31. *Parallel Thread Execution ISA*, NVIDIA (online)
+32. *CUDA Core Compute Libraries: Thrust, CUB and libcu++*, NVIDIA (online)
+33. *Documentation of cuBLAS, cuSOLVER, cuSPARSE, cuFFT and cuRAND*, NVIDIA (online)
+34. *Nsight Systems and Nsight Compute*, NVIDIA (online)
+35. *CUDA Samples*, NVIDIA (online)
+36. *CUDA series of the NVIDIA technical blog*, Mark Harris, Tero Karras and others (online)
+37. *cuCollections*, NVIDIA (online)
+38. *MAGMA: matrix algebra on GPUs*, University of Tennessee (online)
+39. *Course on CUDA Programming on NVIDIA GPUs*, Mike Giles, University of Oxford (course)
+40. *Parallel Computing*, Stanford University (course)
+41. *Computer architecture and heterogeneous systems lectures*, Onur Mutlu, ETH Zürich (course)
+42. *CUDA training series*, Oak Ridge Leadership Computing Facility and NVIDIA (course)
+43. *Summer school material on GPU programming*, Swiss National Supercomputing Centre (course)
+44. *GPU MODE lectures*, the GPU MODE community (course)
+45. *Numba for CUDA GPUs*, the Numba developers (online)
+46. *CuPy*, the CuPy developers (online)
+47. *PyTorch: CUDA semantics and extensions*, the PyTorch team (online)
+48. *Better Performance at Lower Occupancy*, Vasily Volkov (talk, 2010)
+49. *Roofline: An Insightful Visual Performance Model*, Samuel Williams, Andrew Waterman and David Patterson (article, 2009)
+50. *llm.c: language models in plain C and CUDA*, Andrej Karpathy (online)
+
 ## What makes it different
 
 - **Run and edit CUDA on a real GPU in your browser.** Examples compile with nvcc 12.9 and run on an NVIDIA Tesla T4 through Compiler Explorer. The page shows compiler errors and warnings, the program's output and its exit status, and a **PTX** button shows the generated assembly. Header-only libraries (Thrust, CUB, cooperative groups, WMMA) work too. Programs that need the shared CUDA libraries (cuBLAS, cuFFT, cuRAND, cuSPARSE) are checked by compiling them and are marked to run on your own machine.
@@ -18,8 +73,8 @@ An exhaustive, interactive, open CUDA course in **28 modules (~320 hours)**. It 
 - **Heavy use of graphics:**
   - **interactive widgets**: the thread/block/warp map, coalescing (which 32-byte sectors a warp touches), shared-memory banks and conflicts, an occupancy calculator, the roofline model with the T4's measured limits, the reduction tree and IEEE-754 floats;
   - diagrams and tables for every key idea: the SM, warp scheduling, tiling, scans, pipelines, streams.
-- **A quiz after every concept**: 233 questions, single-answer and multiple-answer, each with an explanation.
-- **112 auto-graded coding exercises, one per concept.** Write CUDA in the browser, press ▶ Run tests, and see which checks pass. Every starter contains a classic bug (a race, an off-by-one, a missing barrier, a wrong stride), and every exercise is followed by a **full line-by-line explanation** of the solution.
+- **A quiz after every concept**: 242 questions, single-answer and multiple-answer, each with an explanation.
+- **122 auto-graded coding exercises, one per concept.** Write CUDA in the browser, press ▶ Run tests, and see which checks pass. Every starter contains a classic bug (a race, an off-by-one, a missing barrier, a wrong stride), and every exercise is followed by a **full line-by-line explanation** of the solution.
 - **An ambitious project after every module**, with a complete solution explained line by line:
   - a Mandelbrot renderer, an image-processing pipeline, a GPU-resident heat-equation solver, a debugging toolkit, a mini Thrust;
   - an SM simulator, a memory-access laboratory, a tiled Gaussian blur, a lock-free k-mer counter, an FIR filter bank, a warp-per-row softmax;
@@ -67,8 +122,12 @@ An exhaustive, interactive, open CUDA course in **28 modules (~320 hours)**. It 
 | 26 | Capstone: Training a Neural Network from Scratch | Part VI |
 | 27 | CUDA in Practice: Builds, Tools, Testing and Portability | Part VI |
 | 28 | Specialised APIs: Textures, Surfaces, the Driver API, NVRTC, Interop and Virtual Memory | Part VI |
+| 29 | Tridiagonal and Batched Solvers | Part VII · More from the Books |
+| 30 | Hash Tables and Dynamic Programming | Part VII |
+| 31 | Grids, Trees and Rays | Part VII |
+| 32 | Fluids: the Lattice Boltzmann Method | Part VII |
 
-★ marks the core of the course (Parts II and III, about half of the hours). See the study plan on the website for the weighting, paces and the method.
+★ marks the core of the course (Parts II and III, more than 40% of the hours). See the study plan on the website for the weighting, paces and the method.
 
 ## Repository layout
 

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
 type: software
 title: "CUDA Mastery: from your first kernel to near-peak GPU code"
-abstract: "An exhaustive, interactive, open CUDA course in 28 modules (~320 hours). It starts at a first global function and works up through:"
+abstract: "An exhaustive, interactive, open CUDA course in 32 modules (~357 hours). It starts at a first global function and works up through:"
 authors:
   - family-names: Shukla
     given-names: Gokaran

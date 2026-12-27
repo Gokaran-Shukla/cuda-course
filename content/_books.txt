@@ -1,0 +1,157 @@
+! things sources
+= hwu | Hwu, Kirk and El Hajj | Programming Massively Parallel Processors | Wen-mei W. Hwu, David B. Kirk and Izzat El Hajj | 3rd edition, 2017 (a 4th appeared in 2022) | the standard textbook, from the first kernel to case studies. | https://shop.elsevier.com/books/programming-massively-parallel-processors/hwu/978-0-323-91231-0
+1 | Introduction | 1.1 1.2
+2 | Data parallel computing | 1.2 1.4 2.1
+3 | Scalable parallel execution | 2.3 6.1 6.2
+4 | Memory and data locality | 7.1 8.1 8.2 15.3
+5 | Performance considerations | 6.3 6.5 7.2 18.5
+6 | Numerical considerations | 23.1 23.2
+7 | Parallel patterns: convolution | 16.2 8.2
+8 | Parallel patterns: prefix sum | 13.1 13.2 13.3
+9 | Parallel patterns: parallel histogram computation | 8.5 14.1
+10 | Parallel patterns: sparse matrix computation | 17.1 17.2
+11 | Parallel patterns: merge sort | 14.3
+12 | Parallel patterns: graph search | 17.4
+13 | CUDA dynamic parallelism | 22.4
+15 | Application case study: molecular visualization and analysis | 24.2 31.1
+16 | Application case study: machine learning | 26.1 26.2
+17 | Parallel programming and computational thinking | 18.5 27.4
+20 | More on CUDA and graphics processing computing | 20.1 19.1 28.5
+= sanders | Sanders and Kandrot | CUDA by Example | Jason Sanders and Edward Kandrot | 2010 | the friendliest first book, with short graphical programs. | https://developer.nvidia.com/cuda-example
+1 | Why CUDA? Why Now? | 1.1
+2 | Getting Started | 1.3 1.5
+3 | Introduction to CUDA C | 1.2 3.1 1.5
+4 | Parallel Programming in CUDA C | 2.1 2.3
+5 | Thread Cooperation | 8.1 9.1 2.4
+6 | Constant Memory and Events | 10.3 18.1
+7 | Texture Memory | 10.4 28.1
+8 | Graphics Interoperability | 28.5
+9 | Atomics | 9.2 14.1
+10 | Streams | 19.1 19.2 3.3
+11 | CUDA C on Multiple GPUs | 20.3
+12 | The Final Countdown | 21.1 27.6
+= wilt | Wilt | The CUDA Handbook | Nicholas Wilt | 2013 | what really happens between your call and the hardware, by a founder of CUDA. | https://www.informit.com/store/cuda-handbook-a-comprehensive-guide-to-gpu-programming-9780321809469
+1 | Background | 1.1
+2 | Hardware Architecture | 6.1 3.2
+3 | Software Architecture | 28.3 27.1
+4 | Software Environment | 1.3 27.1 28.4
+5 | Memory | 7.1 3.3 9.2 10.3
+6 | Streams and Events | 19.1 19.4
+7 | Kernel Execution | 2.4 5.4
+8 | Streaming Multiprocessors | 6.2 6.3 23.3
+9 | Multiple GPUs | 20.3
+10 | Texturing | 28.1 28.2
+11 | Streaming Workloads | 7.2 3.2
+12 | Reductions | 12.2 12.3 12.4
+13 | Scan | 13.2 13.3 13.4
+14 | N-Body | 24.1
+15 | Image Processing: Normalized Correlation | 16.2 28.1
+= cheng | Cheng and others | Professional CUDA C Programming | John Cheng, Max Grossman and Ty McKercher | 2014 | the most systematic on execution, memory and profiling. | https://www.wiley.com/en-us/Professional+CUDA+C+Programming-p-9781118739327
+1 | Heterogeneous Parallel Computing with CUDA | 1.1 1.2
+2 | CUDA Programming Model | 1.4 2.1 3.1 18.1
+3 | CUDA Execution Model | 6.1 6.2 6.5 12.1 22.4
+4 | Global Memory | 7.1 7.2 7.3 7.5
+5 | Shared Memory and Constant Memory | 8.1 8.4 10.3 11.1
+6 | Streams and Concurrency | 19.1 19.3 19.4
+7 | Tuning Instruction-Level Primitives | 23.1 23.3 9.2
+8 | GPU-Accelerated CUDA Libraries and OpenACC | 21.3 21.4 21.6
+9 | Multi-GPU Programming | 20.3
+10 | Implementation Considerations | 18.4 18.5 4.2
+= cook | Cook | CUDA Programming | Shane Cook | 2012 | a developer's advice, with a long chapter on what goes wrong. | https://shop.elsevier.com/books/cuda-programming/cook/978-0-12-415933-4
+1 | A Short History of Supercomputing | 1.1
+2 | Understanding Parallelism with GPUs | 1.1 2.5
+3 | CUDA Hardware Overview | 6.1 1.5
+4 | Setting Up CUDA | 1.3 27.2
+5 | Grids, Blocks, and Threads | 2.1 2.3 2.4 6.2
+6 | Memory Handling with CUDA | 7.1 8.1 10.1 10.3
+7 | Using CUDA in Practice | 19.3 27.4
+8 | Multi-CPU and Multi-GPU Solutions | 20.3
+9 | Optimizing Your Application | 18.5 6.3 10.5
+10 | Libraries and SDK | 21.1 21.3
+12 | Common Problems, Causes, and Solutions | 4.1 4.5
+= farber | Farber | CUDA Application Design and Development | Rob Farber | 2011 | thinks in applications: fitting, learning, rendering, clusters. | https://shop.elsevier.com/books/cuda-application-design-and-development/farber/978-0-12-388426-8
+1 | First Programs and How to Think in CUDA | 1.2 21.1
+2 | CUDA for Machine Learning and Optimization | 26.1 5.3
+3 | The CUDA Tool Suite | 18.4 4.3
+4 | The CUDA Execution Model | 6.2 6.4 9.1
+5 | CUDA Memory | 7.1 10.2
+6 | Efficiently Using GPU Memory | 7.3 17.1
+7 | Techniques to Increase Parallelism | 19.1 22.1
+8 | CUDA for All GPU and CPU Applications | 27.5 25.1
+9 | Mixing CUDA and Rendering | 28.5
+10 | CUDA in a Cloud and Cluster Environments | 20.3
+11 | CUDA for Real Problems | 24.3 24.1
+= storti | Storti and Yurtoglu | CUDA for Engineers | Duane Storti and Mete Yurtoglu | 2015 | for people who want to simulate something this week. | https://www.informit.com/store/cuda-for-engineers-an-introduction-to-high-performance-9780134177410
+1 | First Steps | 1.3 1.5
+2 | CUDA Essentials | 1.2 1.4 3.1
+3 | From Loops to Grids | 2.1 2.2 3.4
+4 | 2D Grids and Interactive Graphics | 2.3 28.5
+5 | Stencils and Shared Memory | 8.2 16.1 16.4
+6 | Reduction and Atomic Functions | 9.2 12.1
+7 | Interacting with 3D Data | 2.3 28.1 31.4
+8 | Using CUDA Libraries | 21.1 21.3 21.4
+9 | Exploring the CUDA Ecosystem | 27.6 25.5
+= ansorge | Ansorge | Programming in Parallel with CUDA | Richard Ansorge | 2022 | modern C++ and real scientific problems with measured speeds. | https://www.cambridge.org/9781108479530
+1 | Introduction to GPU Kernels and Hardware | 1.2 1.4 6.1
+2 | Thinking and Coding in Parallel | 2.1 5.2 12.1 6.5
+3 | Warps and Blocks | 6.2 11.1 11.4
+4 | Parallel Stencils | 16.1 16.3 8.2
+5 | Textures | 28.1 10.4
+6 | Monte Carlo Applications | 24.3 21.5
+7 | Concurrency Using CUDA Streams and Events | 19.1 19.3 19.4
+8 | Application to PET Scanners | 17.2 31.4
+9 | Scaling Up | 20.1 20.3
+10 | Tools for Profiling and Debugging | 4.2 4.3 18.4
+11 | Tensor Cores | 23.5 23.4
+= tuomanen | Tuomanen | Hands-On GPU Programming with Python and CUDA | Brian Tuomanen | 2018 | CUDA kernels launched from Python. | https://www.packtpub.com/en-us/product/hands-on-gpu-programming-with-python-and-cuda-9781788993913
+1 | Why GPU Programming? | 1.1 18.2
+3 | Getting Started with PyCUDA | 25.2 3.1
+4 | Kernels, Threads, Blocks, and Grids | 2.1 8.1 13.2
+5 | Streams, Events, Contexts, and Concurrency | 19.1 19.4 28.3
+6 | Debugging and Profiling Your CUDA Code | 4.2 18.4
+7 | Using the CUDA Libraries with Scikit-CUDA | 21.3 21.4
+8 | The CUDA Device Function Libraries and Thrust | 21.1 21.5 24.3
+9 | Implementation of a Deep Neural Network | 26.1 26.2
+10 | Working with Compiled GPU Code | 25.4 28.3
+11 | Performance Optimization in CUDA | 22.4 7.3 9.2
+= barlas | Barlas | Multicore and GPU Programming | Gerassimos Barlas | 2nd edition, 2022 | CUDA next to threads, MPI and OpenMP. | https://shop.elsevier.com/books/multicore-and-gpu-programming/barlas/978-0-12-814120-5
+= soyata | Soyata | GPU Parallel Program Development Using CUDA | Tolga Soyata | 2018 | goes slowly from CPU threads to the GPU, with one image program. | https://www.routledge.com/GPU-Parallel-Program-Development-Using-CUDA/Soyata/p/book/9781498750752
+= han | Han and Sharma | Learn CUDA Programming | Jaegeun Han and Bharatkumar Sharma | 2019 | unified memory, multiple GPUs and profilers, by NVIDIA engineers. | https://www.packtpub.com/en-us/product/learn-cuda-programming-9781788996242
+= gems3 | GPU Gems 3 | GPU Gems 3 | Hubert Nguyen (editor) | 2007 | the classic chapters on scan, N-body and collisions. | free https://developer.nvidia.com/gpugems/gpugems3/contributors
+= emerald | GPU Computing Gems, Emerald | GPU Computing Gems, Emerald Edition | Wen-mei W. Hwu (editor) | 2011 | fifty applications from science, told by their authors. | https://shop.elsevier.com/books/gpu-computing-gems-emerald-edition/hwu/978-0-12-384988-5
+= jade | GPU Computing Gems, Jade | GPU Computing Gems, Jade Edition | Wen-mei W. Hwu (editor) | 2011 | algorithms: hash tables, tridiagonal solvers, trees. | https://shop.elsevier.com/books/gpu-computing-gems-jade-edition/hwu/978-0-12-385963-1
+= aamodt | Aamodt and others | General-Purpose Graphics Processor Architectures | Tor M. Aamodt, Wilson Wai Lun Fung and Timothy G. Rogers | 2018 | how the hardware is built. | https://link.springer.com/book/10.1007/978-3-031-01759-9
+= hennessy | Hennessy and Patterson | Computer Architecture: A Quantitative Approach | John L. Hennessy and David A. Patterson | 6th edition, 2017 | GPUs compared with vector machines and CPUs. | https://shop.elsevier.com/books/computer-architecture/hennessy/978-0-12-811905-1
+= ruetsch | Ruetsch and Fatica | CUDA Fortran for Scientists and Engineers | Gregory Ruetsch and Massimiliano Fatica | 2nd edition, 2024 | the same machine, seen from Fortran. | https://shop.elsevier.com/books/cuda-fortran-for-scientists-and-engineers/ruetsch/978-0-443-21977-1
+= sycl | Data Parallel C++ | Data Parallel C++ (the SYCL book) | James Reinders and others | 2nd edition, 2023 | the portable alternative, to compare with. | free https://link.springer.com/book/10.1007/978-1-4842-9691-2
+= ompgpu | Deakin and Mattson | Programming Your GPU with OpenMP | Tom Deakin and Timothy G. Mattson | 2023 | GPUs with directives. | https://mitpress.mit.edu/9780262547536/programming-your-gpu-with-openmp/
+= kruger | Krüger and others | The Lattice Boltzmann Method | Timm Krüger and others | 2017 | the clearest textbook on the method, with a chapter on GPUs. | https://link.springer.com/book/10.1007/978-3-319-44649-3
+= pbrt | PBRT | Physically Based Rendering | Matt Pharr, Wenzel Jakob and Greg Humphreys | 4th edition, 2023 | a complete renderer that also runs on the GPU. | free https://pbr-book.org/
+= rtgems | Ray Tracing Gems | Ray Tracing Gems | Eric Haines and Tomas Akenine-Möller (editors) | 2019 | short articles on every trick with rays. | free https://link.springer.com/book/10.1007/978-1-4842-4427-2
+= higham | Higham | Accuracy and Stability of Numerical Algorithms | Nicholas J. Higham | 2nd edition, 2002 | what rounding does to sums, products and solvers. | https://epubs.siam.org/doi/book/10.1137/1.9780898718027
+= saad | Saad | Iterative Methods for Sparse Linear Systems | Yousef Saad | 2nd edition, 2003 | formats and Krylov solvers. | free https://www-users.cse.umn.edu/~saad/books.html
+= frenkel | Frenkel and Smit | Understanding Molecular Simulation | Daan Frenkel and Berend Smit | 3rd edition, 2023 | the physics behind molecular dynamics and Monte Carlo. | https://shop.elsevier.com/books/understanding-molecular-simulation/frenkel/978-0-323-90292-2
+= clrs | CLRS | Introduction to Algorithms | Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest and Clifford Stein | 4th edition, 2022 | the sequential originals of sorting, hashing and dynamic programming. | https://mitpress.mit.edu/9780262046305/introduction-to-algorithms/
+= guide | CUDA Programming Guide | CUDA C++ Programming Guide | NVIDIA | online | the final word on the language and the execution model. | free https://docs.nvidia.com/cuda/
+= practices | Best Practices Guide | CUDA C++ Best Practices Guide | NVIDIA | online | measure, parallelise, optimise, deploy: advice sorted by priority. | free https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/
+= api | Runtime API reference | CUDA Runtime and Driver API reference | NVIDIA | online | every function with its errors and its synchronisation. | free https://docs.nvidia.com/cuda/cuda-runtime-api/
+= ptx | PTX ISA | Parallel Thread Execution ISA | NVIDIA | online | the assembly language, for those who read the compiler's output. | free https://docs.nvidia.com/cuda/parallel-thread-execution/
+= cccl | CCCL documentation | CUDA Core Compute Libraries: Thrust, CUB and libcu++ | NVIDIA | online | the algorithms that you shouldn't write yourself. | free https://nvidia.github.io/cccl/
+= mathlibs | CUDA math libraries | Documentation of cuBLAS, cuSOLVER, cuSPARSE, cuFFT and cuRAND | NVIDIA | online | routines, layouts and batched versions. | free https://developer.nvidia.com/gpu-accelerated-libraries
+= nsight | Nsight documentation | Nsight Systems and Nsight Compute | NVIDIA | online | what each metric of the profilers means. | free https://developer.nvidia.com/tools-overview
+= samples | CUDA Samples | CUDA Samples | NVIDIA | online | small complete programs for each feature. | free https://github.com/NVIDIA/cuda-samples
+= blog | NVIDIA technical blog | CUDA series of the NVIDIA technical blog | Mark Harris, Tero Karras and others | online | among them "Thinking Parallel", on trees and collisions. | free https://developer.nvidia.com/blog/
+= collections | cuCollections | cuCollections | NVIDIA | online | concurrent hash tables ready to use. | free https://github.com/NVIDIA/cuCollections
+= magma | MAGMA | MAGMA: matrix algebra on GPUs | University of Tennessee | online | dense and batched factorisations. | free https://icl.utk.edu/magma/
+= giles | Oxford course | Course on CUDA Programming on NVIDIA GPUs | Mike Giles, University of Oxford | course | one intensive week, with practicals in finance and PDEs. | free https://people.maths.ox.ac.uk/gilesm/cuda/
+= cs149 | Stanford CS149 | Parallel Computing | Stanford University | course | GPUs in the frame of all parallel machines. | free https://gfxcourses.stanford.edu/cs149/
+= safari | ETH SAFARI lectures | Computer architecture and heterogeneous systems lectures | Onur Mutlu, ETH Zürich | course | why GPUs look as they do, on video. | free https://safari.ethz.ch/
+= olcf | Oak Ridge training | CUDA training series | Oak Ridge Leadership Computing Facility and NVIDIA | course | thirteen lectures with exercises, by NVIDIA engineers. | free https://docs.olcf.ornl.gov/training/training_archive.html
+= cscs | CSCS course | Summer school material on GPU programming | Swiss National Supercomputing Centre | course | practicals for scientists. | free https://github.com/eth-cscs/SummerSchool2023
+= gpumode | GPU MODE | GPU MODE lectures | the GPU MODE community | course | recorded talks on kernels for machine learning. | free https://github.com/gpu-mode/lectures
+= numba | Numba documentation | Numba for CUDA GPUs | the Numba developers | online | kernels in Python syntax. | free https://numba.readthedocs.io/
+= cupy | CuPy documentation | CuPy | the CuPy developers | online | NumPy on the GPU, with raw kernels where needed. | free https://docs.cupy.dev/
+= pytorch | PyTorch documentation | PyTorch: CUDA semantics and extensions | the PyTorch team | online | streams, memory and custom operators in a framework. | free https://pytorch.org/docs/
+= volkov | Volkov | Better Performance at Lower Occupancy | Vasily Volkov | talk, 2010 | why more threads aren't always better. | free https://www.nvidia.com/content/gtc-2010/pdfs/2238_gtc2010.pdf
+= roofline | Williams and others | Roofline: An Insightful Visual Performance Model | Samuel Williams, Andrew Waterman and David Patterson | article, 2009 | one picture that tells whether arithmetic or memory is the limit. | https://doi.org/10.1145/1498765.1498785
+= llmc | llm.c | llm.c: language models in plain C and CUDA | Andrej Karpathy | online | a complete training program that one can read. | free https://github.com/karpathy/llm.c

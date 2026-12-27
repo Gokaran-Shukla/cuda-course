@@ -1,0 +1,41 @@
+/* The book layer: start cards, glossary pop-ups, book comparison, book map, glossary page. */
+:root { --bl-deep: var(--deep, #7a4fd0); }
+.startcard { background: color-mix(in srgb, var(--accent) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: var(--radius); padding: 16px 20px; margin: 20px 0; }
+.startcard p { margin: .3em 0 .9em; } .startcard ul { margin: .3em 0 .9em; padding-left: 20px; }
+.sc-h { font-weight: 800; } .sc-tip { font-weight: 400; font-size: 13px; color: var(--muted); margin-left: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.gl { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: inherit; cursor: pointer;
+  text-decoration: underline dotted var(--accent); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.gl.chip { text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+.gl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.glpop { position: fixed; z-index: 90; max-width: min(340px, calc(100vw - 20px)); background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 6px 28px rgba(0,0,0,.22); padding: 12px 14px; font-size: 14.5px; line-height: 1.5; }
+.glpop a { font-size: 13px; }
+.pathbar { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 12px 0 2px; }
+.pathbar button { font: inherit; font-size: 14px; padding: 8px 14px; border: 0; background: var(--card); color: var(--ink); cursor: pointer; }
+.pathbar button.on { background: var(--accent); color: var(--card); font-weight: 700; }
+.hintbox { margin: 10px 0; border-left: 3px solid var(--good); padding-left: 12px; } .hintbox summary { cursor: pointer; color: var(--good); font-weight: 700; }
+.booklist { list-style: none; padding: 0; } .booklist li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pill.free { background: color-mix(in srgb, var(--good) 14%, var(--card)); color: var(--good); }
+.shelfbook { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 4px 20px 14px; margin: 16px 0; } .shelfbook h3 { margin: .8em 0 .1em; }
+.shelfbook summary { cursor: pointer; color: var(--accent); }
+.gl-filter { width: 100%; max-width: 420px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.glossary dt { font-weight: 700; margin-top: 14px; } .glossary dd { margin: 2px 0 0; } .gl-row:target { background: color-mix(in srgb, var(--accent2) 18%, transparent); }
+
+/* ---------- ten books, one chapter ---------- */
+.mergebox { border: 1px solid var(--line); border-top: 4px solid var(--bl-deep); border-radius: var(--radius); background: var(--card); padding: 14px 20px 6px; margin: 16px 0 24px; }
+.mergelist { list-style: none; padding: 0; margin: .4em 0 1em; } .mergelist li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.chaps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .chap { font-size: 12.5px; background: var(--bg2); border-radius: 6px; padding: 2px 8px; }
+.fbch { border-top: 1px solid var(--line); padding: 8px 0; } .fbch summary { cursor: pointer; } .fbch ul { margin: 6px 0; } .shelfbook h2 { border: 0; margin: .4em 0 .1em; padding: 0; font-size: 1.35rem; }
+/* the ten core books: cards on the home page, a list at the foot of every other page */
+.tencards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 8px; }
+.tencard { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: inherit; text-decoration: none; }
+.tencard:hover { border-color: var(--accent); }
+.tenfoot { margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .92rem; } .tenfoot p { margin: 0 0 6px; } .tenfoot ol { margin: 0; padding-left: 1.4em; } .tenfoot li { margin: 4px 0; }
+.tenfoot summary, .morebooks summary { cursor: pointer; color: var(--accent); } .morebooks { margin: 0 0 1em; }
+.chap { overflow-wrap: anywhere; } .startcard, .mergebox, .shelfbook { overflow-wrap: anywhere; }
+.bl-second-note { font-size: 13px; color: var(--muted); margin: -.4em 0 1em; }
+body.bl-first .bl-second > *:not(h2):not(.bl-second-note) { display: none; }
+body.bl-first .bl-second.open > * { display: revert; }
+.content { overflow-x: clip; }
+.content :not(pre) > code { overflow-wrap: anywhere; }

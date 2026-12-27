@@ -1,0 +1,450 @@
+@ 01
+plain: A CPU is a sports car: it brings a few people somewhere very fast. A GPU is a railway: each train is slower, but it carries thousands at once. This chapter shows you how to fill the train.
+can: explain when a GPU helps, and when it doesn't
+can: write, compile and launch a first kernel
+can: read the data sheet of your own GPU
+second: 1.3
+words: host, device, kernel, thread, throughput, latency
+all: A GPU doesn't make one thing faster. It does many things at the same time.
+sanders | gets you to a running kernel within a few pages.
+hwu | explains why processors have developed in these two directions.
+storti | begins with a program that you can change at once.
+cook | tells the history, from supercomputers to games and back.
+soyata | comes from CPU threads and arrives here slowly.
+olcf | shows the same first steps on video.
+differ: Some begin with hardware, others with a program. This course begins with a program and explains the machine in Module 6.
+@ 02
+plain: Thousands of threads run the same code. Each asks "which number am I?" and takes its own piece of work. Finding this number is nearly all there is to a simple kernel.
+can: calculate an index from block and thread numbers
+can: protect the last block with a bounds check
+can: choose sensible block sizes
+second: 2.4, 2.5
+words: block, grid, bounds check, index, grid-stride loop
+all: Round the number of blocks up, and check the bounds inside.
+sanders | draws fractals to show two-dimensional indices.
+hwu | derives the mapping from data to threads carefully.
+storti | turns loops into grids, step by step.
+cook | compares block shapes and their effects.
+blog | explains why the grid-stride loop is so practical.
+differ: Older books launch one thread per element, newer ones like grid-stride loops. Both are right; the second adapts to any number of threads.
+@ 03
+plain: The GPU has its own memory. Data must travel there and back, over a road that's much narrower than the memory itself. Good programs send things once and leave them there.
+can: allocate and copy memory
+can: estimate what a transfer costs
+can: use pinned and unified memory sensibly
+second: 3.3, 3.5
+words: device memory, transfer, pinned memory, unified memory, PCIe
+all: Keep the data on the GPU as long as you can.
+cheng | compares all the kinds of memory systematically.
+wilt | knows what the driver does during a copy.
+han | explains unified memory best.
+api | says which copies wait and which don't.
+practices | puts transfers at the top of its list.
+differ: Beginners love unified memory, experts copy by hand. Start with the first and measure later.
+@ 04
+plain: Kernels fail silently. The error appears at some later call, or never. So you need habits: check every call, and let a tool look for bad accesses.
+can: check every CUDA call
+can: find an illegal access with compute-sanitizer
+can: write a test that compares with the CPU
+second: 4.3
+words: asynchronous error, compute-sanitizer, assertion, unit test, out-of-bounds access
+all: Check errors from the first day.
+cook | has the longest list of problems, with their causes.
+ansorge | shows a debugging session on real code.
+guide | defines what each error means.
+api | says which errors stay until you reset them.
+cheng | explains cuda-gdb and the memory checker.
+differ: Some wrap each call in a macro, others in a C++ class. It only matters that you do it always.
+@ 05
+plain: Kernels are C++. Templates let the compiler prepare a version for each size, lambdas make short kernels shorter, and small classes free the memory for you.
+can: write a kernel template
+can: pass lambdas and functors to kernels
+can: manage memory with a small class
+second: 5.2, 5.4
+words: template, lambda, functor, RAII, compile-time constant
+all: What's known at compile time should be a template parameter.
+ansorge | writes modern C++ throughout.
+farber | builds an optimiser from functors.
+guide | lists what C++ may not do on the device.
+cccl | brings much of the standard library to the GPU.
+samples | shows extended lambdas in small programs.
+differ: The older books are written in C style. The ideas are the same; the code has become safer.
+@ 06
+plain: Threads work in rows of 32, called warps. All 32 do the same step at the same time. If some want to go left and others right, they must take turns.
+can: explain what a warp is
+can: recognise branch divergence
+can: calculate the occupancy
+second: 6.4, 6.6
+words: streaming multiprocessor, warp, SIMT, divergence, occupancy, scheduler
+all: Think in warps, not in threads.
+aamodt | shows how the hardware is built, down to the scheduler.
+cheng | has the best chapter on the execution model for programmers.
+hennessy | compares it with vector processors.
+volkov | proves that high occupancy isn't always best.
+safari | explains it all from the beginning, on video.
+differ: NVIDIA says "thread", architects would say "lane of a vector". Both describe the same machine.
+@ 07
+plain: Memory is delivered in packets of 32 bytes. If your 32 threads want neighbouring numbers, a few packets are enough. If they want scattered ones, each needs its own, and most of the packet is thrown away.
+can: tell a coalesced access from a scattered one
+can: choose between arrays of structures and structures of arrays
+can: calculate the bandwidth that you really use
+second: 7.4, 7.5
+words: global memory, coalescing, sector, stride, structure of arrays, bandwidth
+all: The layout of the data decides more than the algorithm.
+cheng | measures each access pattern.
+hwu | explains the memory chips behind the rules.
+practices | gives the rules in a few pages.
+wilt | tests streaming loops of all kinds.
+farber | shows layouts for real applications.
+differ: Old books describe alignment rules for old hardware. Caches have relaxed them; the principle remains.
+@ 08
+plain: Each block has a small and very fast notepad. Fetch what the block needs once, put it there, and all the threads can use it.
+can: use shared memory with the right barriers
+can: load a tile with its border
+can: avoid bank conflicts
+second: 8.3, 8.4
+words: shared memory, tile, halo, bank conflict, barrier, privatisation
+all: Read global memory once, share many times.
+hwu | develops tiling from the matrix product.
+storti | uses it for stencils in engineering problems.
+sanders | shows what a missing barrier does to a picture.
+cheng | explains banks with drawings.
+jade | has many algorithms that depend on it.
+differ: On old GPUs shared memory was a must. Today the L1 cache does some of the work, so measure first.
+@ 09
+plain: When threads work together they must agree when something is ready, and who may write. Barriers and atomic operations are the rules for that.
+can: choose the right barrier
+can: build any atomic operation from compare-and-swap
+can: explain what a fence does
+second: 9.4, 9.5
+words: barrier, atomic operation, compare-and-swap, memory fence, race condition, lock
+all: The best synchronisation is the one you don't need.
+sanders | introduces atomics with a histogram.
+guide | defines the memory model exactly.
+wilt | lists what the hardware does for each atomic.
+cccl | offers atomics as in the C++ standard.
+cs149 | explains memory models for all machines.
+differ: Old texts call atomics slow. They've become much faster, except when everybody wants the same address.
+@ 10
+plain: Registers are a thread's own pockets: the fastest place, but there's little room. If a kernel needs too many, the rest goes to slow memory without telling you, unless you ask the compiler.
+can: read the compiler's register report
+can: recognise spills
+can: use constant memory for small tables
+second: 10.2, 10.5
+words: register, spill, local memory, constant memory, unrolling
+all: Look at the register count before you optimise anything else.
+cook | explains registers and why reusing them pays.
+volkov | gets more speed from more registers and fewer threads.
+ptx | shows what the compiler has made of your code.
+sanders | has the easiest example of constant memory.
+wilt | describes each memory space in detail.
+differ: Fewer registers allow more threads, more registers mean less memory traffic. Only a measurement decides.
+@ 11
+plain: The 32 threads of a warp can pass values directly from hand to hand, without any memory. This makes sums, votes and sorting steps inside a warp very fast.
+can: exchange values with shuffles
+can: reduce and scan within a warp
+can: use Cooperative Groups
+second: 11.3, 11.5
+words: shuffle, ballot, vote, cooperative groups, active mask
+all: Use the warp as a team before you go to shared memory.
+ansorge | explains cooperative groups best.
+cheng | was the first book with shuffles.
+guide | describes each instruction.
+blog | has the recipe for warp-aggregated atomics.
+samples | contains tested code for all of it.
+differ: Raw intrinsics are shorter, Cooperative Groups are safer. New code should prefer the second.
+@ 12
+plain: To add a million numbers, let everybody add two, then add the results in pairs, and so on. After twenty rounds one number is left. The rest of the chapter makes this fast.
+can: write a reduction and make it faster step by step
+can: explain why the result can vary slightly
+can: call the library version
+second: 12.3, 12.5
+words: reduction, reduction tree, associative operation, determinism, throughput
+all: First reduce in the warp, then in the block, then across blocks.
+wilt | compares several versions with measurements.
+cheng | builds it with shuffles and shared memory.
+storti | reaches the goal quickly with Thrust.
+higham | explains the error of each order of summation.
+cccl | contains the one that you should use in the end.
+differ: Books build reductions to teach. Professionals call CUB.
+@ 13
+plain: A scan calculates all the partial sums. It sounds harmless, but it answers the question "where may I write?" for thousands of threads at the same time.
+can: write a scan with several blocks
+can: compact an array
+can: recognise problems that hide a scan
+second: 13.3
+words: scan, prefix sum, compaction, exclusive scan, scatter
+all: If threads produce different amounts of output, use a scan.
+gems3 | contains the famous chapter by Harris, Sengupta and Owens.
+hwu | explains the algorithms with the best diagrams.
+wilt | compares more variants than anyone.
+cccl | has the fastest, with a single pass.
+tuomanen | programs a small one from Python.
+differ: Hillis and Steele need fewer steps, Blelloch less work. Real libraries mix both.
+@ 14
+plain: Counting and sorting are more difficult for thousands of hands than for two, since everybody wants to write to the same places. The trick is to let each group work for itself first and then combine.
+can: write a histogram that survives uneven data
+can: explain a radix sort
+can: merge two sorted lists in parallel
+second: 14.2, 14.4
+words: histogram, radix sort, bitonic sort, merge path, contention, stable sort
+all: Count privately, combine later.
+hwu | treats histogram and merge sort in chapters of their own.
+jade | contains some of the best sorting articles.
+clrs | explains the sequential originals.
+cccl | sorts faster than you will.
+sanders | shows how atomics alone can be slower than a CPU.
+differ: Textbooks like merge sort, libraries prefer radix sort for numbers.
+@ 15
+plain: Multiplying matrices needs many operations per number. So here the GPU can really show its strength, if the numbers are kept close.
+can: say from its intensity what limits a kernel
+can: write a tiled matrix product
+can: judge how far you are from the peak
+second: 15.4
+words: matrix multiplication, arithmetic intensity, roofline model, tile, register blocking
+all: Use the library, but write it once yourself to understand why it's fast.
+hwu | uses it as the example for tiling through several chapters.
+roofline | draws the picture that explains the limits.
+mathlibs | documents what cuBLAS offers.
+volkov | shows how register blocking beats shared memory.
+hennessy | gives the theory of the memory hierarchy.
+differ: There's no disagreement: everybody ends with cuBLAS.
+@ 16
+plain: Heat, waves and electric fields can be calculated on a grid, where each point needs only its neighbours. That's the most natural work for a GPU.
+can: write a stencil kernel
+can: recognise a stable time step
+can: solve Laplace's equation
+second: 16.2, 16.3
+words: stencil, convolution, finite differences, stability, red–black ordering
+all: Two arrays, swap the pointers, never copy.
+storti | solves heat problems with live pictures.
+ansorge | optimises two- and three-dimensional stencils and measures all steps.
+giles | derives them for finance and fluids.
+cscs | has practicals on a diffusion solver.
+emerald | reports on real wave simulations.
+differ: Mathematicians ask for convergence, programmers for bandwidth. You need both.
+@ 17
+plain: Most large matrices and all networks are nearly empty. Storing only what's there saves memory, but the work becomes irregular, and that's what a GPU likes least.
+can: choose a storage format
+can: write a sparse matrix–vector product
+can: explore a graph level by level
+second: 17.1, 17.3
+words: sparse matrix, CSR, ELL, conjugate gradient, breadth-first search, load balancing
+all: Let the shape of the data choose the format.
+hwu | develops all the formats and then the graph search.
+saad | explains the solvers behind them.
+mathlibs | documents cuSPARSE.
+cs149 | compares graph programs on different machines.
+farber | treats sparse data in applications.
+differ: CSR is the standard, ELL is faster for regular rows. Hybrids try to have both.
+@ 18
+plain: "It's slow" isn't a diagnosis. This chapter shows how to measure properly, how to know what's possible at all, and which tool shows what's in the way.
+can: time kernels correctly
+can: compare with the limit of the hardware
+can: use Nsight Systems and Nsight Compute
+second: 18.3
+words: profiler, roofline model, bottleneck, Little's law, warm-up
+all: Measure, change one thing, measure again.
+practices | is a method in the form of a list.
+nsight | explains what each metric means.
+roofline | tells you when to stop optimising.
+cook | gives a developer's advice on the order of steps.
+gpumode | shows experts at work with the profiler.
+differ: Some optimise by rules, others by the profiler. Rules tell you where to look, the profiler tells you whether you were right.
+@ 19
+plain: While the GPU calculates, the next data can already travel. Streams are queues: work in different queues may overlap.
+can: overlap copies with kernels
+can: measure and order with events
+can: record a graph and replay it
+second: 19.4, 19.5
+words: stream, event, pipeline, CUDA graph, asynchronous copy
+all: Never let the bus and the GPU wait for each other.
+cheng | explains streams with timelines.
+wilt | knows what the hardware queues do.
+ansorge | builds a pipeline for a long series of images.
+han | shows it in the profiler.
+api | tells which calls block.
+differ: Graphs came later than most books. For them read the guide.
+@ 20
+plain: One address for both memories, and data that move by themselves: convenient, but the moving costs time. And if one GPU isn't enough, several can share the work.
+can: explain page migration
+can: prefetch data
+can: split a problem between GPUs
+second: 20.2
+words: unified memory, page fault, prefetch, peer-to-peer, domain decomposition
+all: Prefetch, and unified memory is nearly as fast as copying by hand.
+han | is the most complete on both subjects.
+ansorge | scales up a real problem.
+cheng | treats peer access and halos.
+ruetsch | combines several GPUs with MPI.
+barlas | treats clusters of machines with GPUs.
+olcf | teaches multi-GPU programming for a supercomputer.
+differ: Threads, processes or MPI for several GPUs? On one machine all work; on many only MPI does.
+@ 21
+plain: Sorting, transforming, multiplying, random numbers: experts have already written these, faster than you or I could. Learn to find and to call them.
+can: combine Thrust algorithms
+can: call cuBLAS and cuFFT
+can: choose the right library
+second: 21.2, 21.6
+words: Thrust, CUB, cuBLAS, cuFFT, iterator, plan
+all: Look for a library first.
+cccl | documents Thrust and CUB with examples.
+mathlibs | is where all the parameters are explained.
+storti | introduces the most important ones gently.
+tuomanen | uses them from Python.
+samples | has a working program for each one.
+differ: Thrust is the easiest, CUB the most flexible. Start with Thrust.
+@ 22
+plain: Usually the CPU launches a kernel, waits and launches the next. These techniques let the GPU decide more by itself: who's next, when it's finished, and what must be started.
+can: combine several passes into one kernel
+can: synchronise a whole grid
+can: decide whether dynamic parallelism pays
+second: 22.1, 22.5
+words: persistent kernel, work queue, cooperative launch, dynamic parallelism, last-block pattern
+all: Fewer launches, but not at the price of a barrier that everybody waits for.
+hwu | explains dynamic parallelism with quadtrees and curves.
+guide | has the exact rules for grid synchronisation.
+cheng | shows nested launches.
+samples | contains a cooperative conjugate-gradient solver.
+ansorge | uses the newer cooperative features.
+differ: Dynamic parallelism looks elegant in books and is rarely fast. Measure it against a work queue.
+@ 23
+plain: Numbers with fewer digits are faster and need less space. How few are enough? And what do the special units for matrix products do?
+can: choose a number format
+can: add up accurately
+can: program a tensor core
+second: 23.2, 23.4
+words: floating point, FMA, half precision, bfloat16, tensor core, fast math
+all: Use as few bits as the result allows, and check the result.
+ansorge | programs tensor cores by hand.
+higham | gives bounds for all the errors.
+hwu | explains number formats from the beginning.
+ptx | documents the tensor instructions.
+gpumode | discusses low precision for language models.
+differ: Scientists fear short formats, machine-learning people love them. Mixed precision reconciles both.
+@ 24
+plain: Stars that attract each other, atoms that collide, prices that move at random: three kinds of simulation that made GPUs famous in science.
+can: write an all-pairs simulation
+can: use neighbour lists
+can: run a parallel Monte Carlo simulation
+second: 24.2
+words: N-body problem, molecular dynamics, neighbour list, Monte Carlo method, random stream
+all: Use the symmetry of the physics only if it doesn't cost synchronisation.
+gems3 | contains the classic N-body chapter.
+frenkel | explains the physics of the simulations.
+wilt | optimises N-body in many versions.
+giles | teaches Monte Carlo for finance.
+emerald | collects applications from molecules to galaxies.
+differ: On a CPU one calculates each pair once. On a GPU calculating it twice is often faster.
+@ 25
+plain: You can use the GPU without leaving Python: with arrays that look like NumPy, with kernels in Python syntax, or with your own C++ code behind a Python function.
+can: move an array program to CuPy
+can: write a kernel in Numba
+can: add a CUDA operator to PyTorch
+second: 25.3, 25.4
+words: CuPy, Numba, PyTorch, custom operator, just-in-time compilation
+all: Write the program in Python, and only the slow part in CUDA.
+tuomanen | is a whole book on it.
+cupy | documents raw kernels and memory pools.
+numba | says exactly which Python is allowed in a kernel.
+pytorch | explains streams and extensions.
+gpumode | shows how professionals mix both.
+differ: CuPy for arrays, Numba for your own loops, PyTorch for gradients.
+@ 26
+plain: A neural network is a few matrix products with a bend between them. Training means: compare with the right answer, and turn all the knobs a little in the better direction.
+can: write forward and backward passes as kernels
+can: check gradients numerically
+can: say what a framework does for you
+second: 26.3, 26.4
+words: neural network, forward pass, backpropagation, gradient check, mini-batch
+all: Check the gradient before you train.
+hwu | builds a convolutional network in its case study.
+tuomanen | evaluates one from Python.
+farber | trained networks on GPUs before it was fashionable.
+llmc | trains a language model in readable CUDA.
+pytorch | is what you'll use afterwards.
+differ: The older books show small dense networks. The kernels are the same; today's are only larger.
+@ 27
+plain: A program that others use needs more than speed: it must build everywhere, have tests, report errors and run on next year's GPU.
+can: build a project with CMake
+can: test kernels automatically
+can: write for several GPU generations
+second: 27.1, 27.5
+words: fat binary, CMake, separate compilation, portability, virtual architecture
+all: Separate the kernels from the program around them.
+practices | has a chapter on deployment.
+cook | tells how CUDA behaves in real projects.
+sycl | shows the portable alternative.
+ompgpu | does the same with directives.
+samples | are built with CMake: copy from them.
+differ: Portability costs a little speed and saves much work. How much, depends on who will use the program.
+@ 28
+plain: Some tools are only needed now and then: textures that interpolate for you, kernels compiled while the program runs, memory that grows in place. Here you learn that they exist.
+can: read from a texture
+can: compile a kernel at run time
+can: decide which of these you need
+second: 28.3, 28.6
+words: texture, surface, driver API, run-time compilation, interoperability, virtual memory
+all: Know them, and use them only for a reason.
+wilt | is still the best on textures and the driver API.
+sanders | has the simplest graphics examples.
+ansorge | uses texture interpolation for medical images.
+api | is the reference for all the calls.
+samples | shows each one at work.
+differ: Textures were a must for speed fifteen years ago. Today one takes them for their interpolation.
+@ 29
+plain: Not one huge system of equations but thousands of small ones: that's what splines, implicit steps and data fits need. Give one to each thread and put the numbers so that neighbours read neighbours.
+can: solve a tridiagonal system in parallel
+can: solve thousands at once with the right layout
+can: decide between one thread and one block per system
+second: 29.4
+words: tridiagonal system, cyclic reduction, interleaved layout, batched solver, Cholesky factorisation, implicit method
+all: First count the independent systems, then choose the method.
+jade | contains the articles that made these solvers known.
+giles | uses them for the equations of finance.
+mathlibs | documents the batched routines of cuSPARSE and cuSOLVER.
+magma | has the widest choice of batched factorisations.
+higham | says when one may leave out pivoting.
+differ: PCR does more work but uses more threads. Thomas does the least work. The number of systems decides.
+@ 30
+plain: A hash table finds things without searching. A table of small results compares two texts. Both are easy for one thread and interesting for a hundred thousand.
+can: insert into a hash table without a lock
+can: calculate a table along its diagonals
+can: choose between parallelism inside and across problems
+second: 30.3
+words: hash table, load factor, linear probing, compare-and-swap, dynamic programming, wavefront
+all: Many independent problems beat one clever parallel one.
+jade | describes a well-known parallel hash table.
+collections | is the library to use in practice.
+clrs | explains hashing and dynamic programming from the beginning.
+emerald | reports on sequence comparison in biology.
+cs149 | discusses lock-free data structures.
+differ: Hash or sort? Data base people have argued for forty years. On GPUs sorting wins more often than one thinks.
+@ 31
+plain: To find what's near, first put things in order: into boxes of equal size, or into boxes within boxes. Then you only look where something can be.
+can: build a grid by sorting
+can: build a tree without waiting
+can: trace a ray through it
+second: 31.3
+words: uniform grid, Morton code, bounding volume hierarchy, slab test, traversal, ray tracing
+all: Sort by place, and neighbours in space become neighbours in memory.
+blog | contains Karras's "Thinking Parallel", the best introduction to such trees.
+pbrt | explains ray tracing completely.
+rtgems | collects the tricks.
+gems3 | treats collisions with grids.
+hwu | uses cut-off grids for molecules.
+differ: Graphics people optimise the tree for rays, physicists build a new one in every step.
+@ 32
+plain: Instead of solving the equations of a fluid, let little groups of particles hop from cell to cell and collide. Seen from far away they flow like water.
+can: write a fluid solver in one kernel
+can: add walls and forces
+can: calculate how fast it can be at best
+second: 32.3
+words: lattice Boltzmann method, streaming, collision, bounce-back, relaxation time, Reynolds number
+all: Memory bandwidth is the limit, so count the bytes per cell.
+kruger | is the textbook, with a chapter on GPUs.
+emerald | contains early GPU versions.
+giles | explains the limits of explicit methods.
+cscs | teaches the alternatives on grids.
+roofline | predicts the speed of the kernel before you write it.
+differ: Classic solvers calculate the pressure, this method doesn't. It pays with small time steps.

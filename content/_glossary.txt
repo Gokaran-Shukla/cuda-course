@@ -1,0 +1,167 @@
+active mask :: Which of the 32 threads of a warp are taking part at the moment.
+arithmetic intensity :: Operations per byte moved. Low: memory is the limit. High: the calculators are.
+assertion :: A line that stops the program if something isn't as it must be.
+associative operation :: An operation in which brackets don't matter, such as adding whole numbers.
+asynchronous copy :: A copy that runs while the program goes on.
+asynchronous error :: An error that's reported later than it happened.
+atomic operation, atomic :: Read, change and write in one step that nobody can interrupt.
+backpropagation :: Calculating from the last layer to the first how each weight should change.
+ballot :: Asks all the threads of a warp a yes-no question and returns the answers as bits.
+bandwidth :: How many bytes per second can flow.
+bank conflict :: Several threads want different values from the same bank of shared memory and must queue.
+barrier :: A meeting point: nobody goes on until all the threads have arrived.
+batched solver :: Solves many small systems with one call.
+bfloat16 :: A 16-bit number with the range of a float but few digits.
+bitonic sort :: A sorting network whose steps don't depend on the data.
+block, thread block :: A group of threads that run on the same SM and can share memory.
+bottleneck :: The part that limits the speed of the whole.
+bounce-back :: A wall in a lattice fluid: particles return where they came from.
+bounding volume hierarchy, BVH :: Boxes that contain boxes that contain objects.
+bounds check :: The if that keeps the last threads from writing behind the end of the array.
+breadth-first search :: Exploring a graph level by level.
+Cholesky factorisation :: Splitting a symmetric positive definite matrix into a triangle times its transpose.
+CMake :: The usual tool that builds C++ and CUDA projects.
+coalescing, coalesced access :: The hardware combines the requests of a warp into few packets, if they're neighbours.
+collision :: In a lattice fluid: the particles of a cell are redistributed among the directions.
+compaction :: Keeping only the wanted elements, without gaps.
+compare-and-swap, CAS :: "Write this if the old value is still there, and tell me what was there."
+compile-time constant :: A value that the compiler already knows.
+compute-sanitizer :: NVIDIA's tool that finds illegal memory accesses and races.
+conjugate gradient :: An iterative solver for symmetric positive definite systems.
+constant memory :: Small read-only memory with its own fast cache.
+contention :: Many threads fight for the same address.
+convolution :: Replacing each value by a weighted average of its surroundings.
+cooperative groups :: A library for barriers and collective operations in groups of threads.
+cooperative launch :: A launch in which all the blocks run at the same time and can synchronise.
+CSR :: A format for sparse matrices: values, columns, and where each row begins.
+CUB :: A library of fast building blocks for kernels.
+cuBLAS :: NVIDIA's library for matrix and vector products.
+CUDA graph :: A recorded sequence of kernels and copies that can be started with one call.
+cuFFT :: NVIDIA's library for Fourier transforms.
+CuPy :: NumPy for the GPU.
+custom operator :: Your own operation in a framework such as PyTorch.
+cyclic reduction, PCR :: Solves a tridiagonal system by removing neighbours at growing distances.
+determinism :: The same input always gives exactly the same output.
+device :: The GPU.
+device memory :: The GPU's own memory.
+divergence, branch divergence :: Threads of one warp take different branches, which are then run one after the other.
+domain decomposition :: Cutting space into pieces, one for each GPU.
+driver API :: The lower interface to the GPU, below the usual runtime.
+dynamic parallelism :: Kernels that launch kernels.
+dynamic programming :: Solving a problem from a table of smaller solutions.
+ELL :: A sparse format in which all rows have the same length. Good for GPUs if the rows are similar.
+event :: A mark in a stream, to measure time or to wait for.
+exclusive scan :: A scan in which each element gets the sum of those before it, without itself.
+fast math :: Compiler options that allow less exact but faster arithmetic.
+fat binary :: A program that contains code for several kinds of GPU.
+finite differences :: Derivatives from the differences of neighbouring grid values.
+floating point :: Numbers stored with a fixed count of digits and an exponent.
+FMA :: Fused multiply-add: a·b + c with only one rounding.
+forward pass :: Calculating the output of a network from its input.
+functor :: An object that can be called like a function.
+global memory :: The large memory of the GPU. All threads can reach it, but it's slow.
+gradient check :: Comparing calculated derivatives with small numerical changes.
+grid :: All the blocks of a launch.
+grid-stride loop :: Each thread takes one element, then jumps ahead by the number of threads.
+half precision :: Numbers with 16 bits.
+halo :: The border of neighbouring cells that a tile needs in addition.
+hash table :: A table in which the place of an entry is calculated from its key.
+histogram :: Counts how often each value occurs.
+host :: The CPU and its memory.
+implicit method :: A time step that contains the unknown future on both sides. It needs a solver, but allows large steps.
+index :: The number of an element in an array.
+interleaved layout :: Element 0 of all the systems, then element 1 of all, and so on.
+interoperability :: Sharing data with another interface, for example with graphics.
+iterator :: A pointer-like object that a library algorithm walks along.
+just-in-time compilation :: Compiling while the program runs.
+kernel :: A function that thousands of threads run on the GPU.
+lambda :: A small function without a name, written where it's needed.
+last-block pattern :: The block that finishes last does the final step.
+latency :: The time from a request to its answer.
+lattice Boltzmann method, LBM :: Simulates fluids with groups of particles that hop on a lattice.
+linear probing :: If a place is occupied, try the next one.
+Little's law :: Work in progress = throughput times latency. It tells how many threads you need.
+load balancing :: Giving everybody the same amount of work.
+load factor :: How full a hash table is.
+local memory :: A thread's private memory for what doesn't fit into registers. In truth it's in slow global memory.
+lock :: A sign "occupied" that makes others wait. Avoid it on GPUs.
+matrix multiplication, GEMM :: Rows times columns: the most important operation of all.
+memory fence :: Makes sure that earlier writes are visible before later ones.
+merge path :: Cuts the merging of two sorted lists into equal, independent pieces.
+mini-batch :: The few examples used for one training step.
+molecular dynamics :: Following atoms in time by calculating their forces.
+Monte Carlo method :: Calculating with random numbers.
+Morton code :: One number that mixes the bits of the coordinates, so that neighbours in space stay close.
+N-body problem :: Many bodies that all attract each other.
+neighbour list :: For each atom a list of those that are close.
+neural network :: Layers of weighted sums with a nonlinear function between them.
+Numba :: Compiles Python functions, also for the GPU.
+occupancy :: How many warps are on an SM, compared with how many would fit.
+out-of-bounds access :: Reading or writing outside an array.
+page fault :: The needed page isn't here and must be fetched first.
+PCIe :: The road between CPU and GPU.
+peer-to-peer :: Direct access from one GPU to the memory of another.
+persistent kernel :: A kernel that keeps its threads and gives them new work.
+pinned memory :: Host memory that can't be moved, so the GPU can copy it directly.
+pipeline :: Several stages that work at the same time on different pieces.
+plan :: A prepared description of a Fourier transform.
+portability :: That a program runs on other machines too.
+prefetch :: Sending data ahead before they're needed.
+privatisation :: Giving each thread or block its own copy, and combining them later.
+profiler :: A tool that shows where the time goes.
+PyTorch :: The most used framework for neural networks.
+race condition, data race :: The result depends on who's faster.
+radix sort :: Sorting digit by digit.
+RAII :: An object that frees its memory by itself when it disappears.
+random stream :: A sequence of random numbers of its own for each thread.
+ray tracing :: Calculating a picture by following rays of light.
+red–black ordering :: Updating the cells like the squares of a chessboard: first one colour, then the other.
+reduction :: Turning many values into one, such as a sum.
+reduction tree :: Adding in pairs, then the results in pairs, and so on.
+register :: The fastest storage, belonging to one thread.
+register blocking :: Keeping a small piece of a matrix in registers.
+relaxation time :: How fast a lattice fluid returns to equilibrium. It decides about the viscosity.
+Reynolds number :: Speed times size divided by viscosity. Flows with the same number look the same.
+roofline model :: The highest possible speed, limited by arithmetic or by memory.
+run-time compilation, NVRTC :: Compiling a kernel while the program runs.
+scan, prefix sum :: All the partial sums of a list.
+scatter :: Writing to calculated places.
+scheduler :: The part of an SM that chooses which warp goes next.
+sector :: 32 bytes, the smallest packet that memory delivers.
+separate compilation :: Device code in several files, linked together.
+shared memory :: Small fast memory that the threads of a block share.
+shuffle :: Passing a register value to another thread of the same warp.
+SIMT :: Single instruction, multiple threads: 32 threads take the same step together.
+slab test :: Tests whether a ray hits a box, with three intervals.
+sparse matrix :: A matrix with mostly zeros, of which only the others are stored.
+spill :: A register that had to be moved to slow memory.
+stability :: That errors don't grow during a calculation.
+stable sort :: Equal elements keep their order.
+stencil :: The pattern of neighbours that each cell needs.
+stream :: A queue of work for the GPU.
+streaming :: In a lattice fluid: the particles move on to the next cell.
+streaming multiprocessor, SM :: One of the many independent processors in a GPU.
+stride :: The distance between two accesses.
+structure of arrays :: One array for each property, instead of one record for each particle.
+surface :: A texture that you can write to.
+template :: Code with a gap for a type or number, which the compiler fills in.
+tensor core :: A unit that multiplies small matrices in one step.
+texture :: A read-only view of memory with its own cache and interpolation.
+thread :: One of thousands of workers that run the same kernel.
+throughput :: How much is finished per second.
+Thrust :: A library of parallel algorithms in the style of the C++ standard library.
+tile :: A small piece of a grid or matrix, as large as a block can handle.
+transfer :: Moving data between CPU and GPU.
+traversal :: Walking through a tree.
+tridiagonal system :: Equations in which each unknown knows only its two neighbours.
+unified memory, managed memory :: One pointer for CPU and GPU. The pages move by themselves.
+uniform grid :: Space cut into cells of equal size.
+unit test :: A small test of one function.
+unrolling :: Writing out the passes of a loop.
+virtual architecture :: The generation of GPUs for which PTX code is made.
+virtual memory :: Addresses that are independent of where the data really are.
+vote :: Asks whether all or any threads of a warp agree.
+warm-up :: The first, slower run that you don't count.
+warp :: 32 threads that take each step together.
+wavefront :: All the cells of a diagonal, which can be calculated at the same time.
+work queue :: A list from which threads fetch their next piece of work.
